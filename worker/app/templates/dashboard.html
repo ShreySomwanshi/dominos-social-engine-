@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Domino's Switzerland | Content Review Portal</title>
+  <style>
+    :root {
+      --blue: #006491;
+      --blue-dark: #004f73;
+      --red: #e31837;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --green-fg: #166534;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --amber-fg: #92400e;
+      --red-bg: #fee2e2;
+      --red-fg: #991b1b;
+      --slate-bg: #e2e8f0;
+      --slate-fg: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #006491 0%, #004b6e 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      border-top: 6px solid var(--red);
+      box-shadow: 0 3px 10px rgba(0, 75, 110, 0.22);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .domino-mark {
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
+    }
+    .brand h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 13px; opacity: 0.92; }
+    .reviewer-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .reviewer-box input {
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: 170px;
+      outline: none;
+    }
+    .sub-banner {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 9px 24px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .container { max-width: 1080px; margin: 24px auto; padding: 0 20px 40px; }
+
+    /* Top Navigation */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      padding: 9px 16px;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav-btn:hover { background: #e2e8f0; color: var(--text); }
+    .nav-btn.active { background: var(--blue); color: #fff; }
+
+    /* Simple Guide Box */
+    .guide-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .guide-bar strong { color: var(--blue-dark); }
+
+    /* Filter Pills */
+    .filters { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .filter-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .filter-pill.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    /* Post Cards */
+    .post-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--blue);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+    }
+    .post-card.blocked-card { border-top-color: var(--red); }
+    .post-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .post-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+    .post-meta { font-size: 13px; color: var(--muted); }
+
+    /* Language Selector Tabs inside each post */
+    .lang-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .lang-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .lang-btn.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-PENDING_HUMAN_APPROVAL { background: #f59e0b; }
+    .dot-REVISION_REQUESTED { background: #ea580c; }
+    .dot-APPROVED { background: #16a34a; }
+    .dot-REJECTED { background: #dc2626; }
+
+    /* Two-column preview & review area */
+    .review-body {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 760px) {
+      .review-body { grid-template-columns: 1fr; }
+    }
+    .media-frame {
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      text-align: center;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .media-frame img, .media-frame video {
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      display: block;
+    }
+    .media-empty { color: #cbd5e1; padding: 24px; font-size: 13px; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-PENDING_HUMAN_APPROVAL, .badge-PENDING_REVIEW { background: var(--amber-bg); color: var(--amber-fg); }
+    .badge-REVISION_REQUESTED, .badge-CHANGES_REQUESTED { background: #ffedd5; color: #9a3412; }
+    .badge-APPROVED, .badge-PASSED { background: var(--green-bg); color: var(--green-fg); }
+    .badge-REJECTED, .badge-BLOCKED { background: var(--red-bg); color: var(--red-fg); }
+    .badge-SUPERSEDED { background: var(--slate-bg); color: var(--slate-fg); }
+
+    .caption-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin: 12px 0;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+    .vo-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .blocked-alert {
+      background: var(--red-bg);
+      color: var(--red-fg);
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+    }
+
+    .action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-approve { background: var(--green); color: #fff; }
+    .btn-approve:hover { background: #15803d; }
+    .btn-revise { background: var(--amber); color: #fff; }
+    .btn-revise:hover { background: #b45309; }
+    .btn-reject { background: #fff; color: #dc2626; border: 1px solid #fca5a5; }
+    .btn-reject:hover { background: #fee2e2; }
+    .btn-soft { background: #e2e8f0; color: var(--text); padding: 7px 12px; font-size: 13px; }
+    .btn-blue { background: var(--blue); color: #fff; padding: 8px 14px; font-size: 13px; }
+
+    .inline-drawer {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    details { margin-top: 10px; font-size: 13px; color: var(--muted); }
+    details summary { cursor: pointer; font-weight: 600; color: var(--blue); }
+    .details-list { margin: 8px 0 0; padding-left: 18px; color: var(--text); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    footer a, footer button { color: var(--muted); background: none; border: none; padding: 0; font-size: 12px; cursor: pointer; text-decoration: underline; }
+    .hidden { display: none; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="domino-mark" viewBox="0 0 64 64" aria-label="Domino's Logo">
+        <g transform="rotate(-45 32 32)">
+          <rect x="16" y="4" width="32" height="56" rx="6" fill="#FFFFFF"/>
+          <rect x="19" y="7" width="26" height="24" rx="3" fill="#E31837"/>
+          <rect x="19" y="33" width="26" height="24" rx="3" fill="#006491"/>
+          <circle cx="32" cy="19" r="3.6" fill="#FFFFFF"/>
+          <circle cx="26" cy="40" r="3.4" fill="#FFFFFF"/>
+          <circle cx="38" cy="50" r="3.4" fill="#FFFFFF"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Domino's Switzerland | Content Review Portal</h1>
+        <p>Approve social post ideas, previews, and offers in German, English, and French.</p>
+      </div>
+    </div>
+    <div class="reviewer-box">
+      <label for="globalReviewer">Reviewing as:</label>
+      <input id="globalReviewer" type="text" placeholder="Your name (e.g. Nico)" onchange="saveReviewer(this.value)" />
+    </div>
+  </header>
+
+  <div class="sub-banner">
+    <span><strong>Trial Preview Mode:</strong> Nothing goes live on Instagram or TikTok from this portal.</span>
+    <span id="summaryPill">Loading...</span>
+  </div>
+
+  <div class="container">
+    <div class="nav-tabs">
+      <button id="nav-review" class="nav-btn active" onclick="switchPage('review', this)">1. Posts to Review</button>
+      <button id="nav-ideas" class="nav-btn" onclick="switchPage('ideas', this)">2. Content Ideas</button>
+      <button id="nav-offers" class="nav-btn" onclick="switchPage('offers', this)">3. Approved Offers & Prices</button>
+      <button id="nav-summary" class="nav-btn" onclick="switchPage('summary', this)">4. Trial Summary & Costs</button>
+    </div>
+
+    <!-- PAGE 1: CONTENT REVIEW -->
+    <div id="page-review">
+      <div class="guide-bar">
+        <div>
+          <strong>How to review:</strong> Pick a language tab (<strong>DE / EN / FR</strong>), check the image or video + caption, then click <strong>Approve</strong> or <strong>Request Changes</strong>.
+        </div>
+        <button class="btn btn-soft" onclick="refreshNow(this)">Refresh List</button>
+      </div>
+
+      <div class="post-card" style="padding:14px 18px;margin-bottom:18px;border-top-color:var(--red);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>Create New Content Batch:</strong>
+            <span class="post-meta">Run each automated step or run all 3 to refresh your review queue.</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('research', '1. Finding new ideas...', this)">1. Find Ideas</button>
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('planning', '2. Drafting DE/EN/FR posts...', this)">2. Draft Posts</button>
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('production', '3. Rendering images & videos...', this)">3. Create Media</button>
+            <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('all', 'Running full content pipeline...', this)">Run All 3 Steps</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="filters" id="filterBar"></div>
+      <div id="reviewFeed"></div>
+    </div>
+
+    <!-- PAGE 2: CONTENT IDEAS -->
+    <div id="page-ideas" class="hidden"></div>
+
+    <!-- PAGE 3: APPROVED OFFERS -->
+    <div id="page-offers" class="hidden"></div>
+
+    <!-- PAGE 4: TRIAL SUMMARY & COSTS -->
+    <div id="page-summary" class="hidden"></div>
+
+    <footer>
+      <span>Domino's Switzerland AI Content Engine (Trial Preview)</span>
+      <span style="display:flex;gap:14px;">
+        <button onclick="seedDemo()">Load Sample Demo Post</button>
+        <a href="/docs" target="_blank" rel="noopener">Developer API Docs</a>
+      </span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    let STATE = null;
+    let ACTIVE_FILTER = 'NEEDS_REVIEW';
+    let SELECTED_LANG = {};
+    let OPEN_DRAWER = {};
+
+    const STATUS_LABELS = {
+      PENDING_HUMAN_APPROVAL: 'Waiting for Your Approval',
+      PENDING_REVIEW: 'Waiting for Idea Review',
+      REVISION_REQUESTED: 'Changes Requested',
+      CHANGES_REQUESTED: 'Changes Requested',
+      APPROVED: 'Approved',
+      REJECTED: 'Not Approved',
+      SUPERSEDED: 'Previous Version (Replaced)'
+    };
+
+    const STREAM_LABELS = {
+      ai_design: 'Branded Design (Canva)',
+      ai_video: 'AI-Assisted Video',
+      employee_video: 'Store Team Video'
+    };
+
+    const LANG_NAMES = { en: 'English', fr: 'Français', de: 'Deutsch' };
+
+    function initReviewer() {
+      const saved = localStorage.getItem('dominos_reviewer_name') || 'Nico Crawford';
+      document.getElementById('globalReviewer').value = saved;
+    }
+
+    function saveReviewer(val) {
+      localStorage.setItem('dominos_reviewer_name', val.trim() || 'Marketing Reviewer');
+    }
+
+    function getReviewer() {
+      return document.getElementById('globalReviewer').value.trim() || 'Nico Crawford';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function switchPage(page, btn) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      ['review', 'ideas', 'offers', 'summary'].forEach(p => {
+        document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+      });
+    }
+
+    function switchPageByName(page) {
+      switchPage(page, document.getElementById('nav-' + page));
+    }
+
+    async function refreshNow(btn) {
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Refreshing...';
+      try {
+        await loadData();
+        const t = new Date().toLocaleTimeString();
+        showToast(`List refreshed at ${t}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    }
+
+    function setFilter(f) {
+      ACTIVE_FILTER = f;
+      renderReviewPage();
+    }
+
+    function selectLang(calId, lang) {
+      SELECTED_LANG[calId] = lang;
+      renderReviewPage();
+    }
+
+    function toggleDrawer(versionId, mode) {
+      const curr = OPEN_DRAWER[versionId];
+      OPEN_DRAWER[versionId] = (curr === mode) ? null : mode;
+      renderReviewPage();
+    }
+
+    async function loadData() {
+      const [res, accRes] = await Promise.all([
+        fetch('/api/dashboard-data'),
+        fetch('/api/handover/acceptance-status')
+      ]);
+      STATE = await res.json();
+      STATE.acceptance = await accRes.json();
+
+      // If no items need review right now, automatically show All Posts so screen is never blank
+      const activeVersions = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
+      const pendingCount = activeVersions.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
+      if (ACTIVE_FILTER === 'NEEDS_REVIEW' && pendingCount === 0 && STATE.calendar.length > 0) {
+        ACTIVE_FILTER = 'ALL';
+      }
+
+      renderTopSummary();
+      renderReviewPage();
+      renderIdeasPage();
+      renderOffersPage();
+      renderSummaryPage();
+    }
+
+    async function submitReview(versionId, action, needCommentBox = false) {
+      let feedback = '';
+      if (needCommentBox) {
+        const box = document.getElementById(`fb-${versionId}`);
+        feedback = box ? box.value.trim() : '';
+        if (action === 'REVISION_REQUESTED' && !feedback) {
+          showToast('Please write what needs to be changed first.');
+          return;
+        }
+      }
+      await fetch(`/api/versions/${versionId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewer_name: getReviewer(),
+          action,
+          feedback
+        })
+      });
+      OPEN_DRAWER[versionId] = null;
+      showToast(action === 'APPROVED' ? 'Post approved!' : action === 'REVISION_REQUESTED' ? 'Changes requested.' : 'Post rejected.');
+      await loadData();
+    }
+
+    async function submitNewRevision(versionId) {
+      const box = document.getElementById(`newcap-${versionId}`);
+      const newCaption = box ? box.value.trim() : '';
+      if (!newCaption) {
+        showToast('Please enter the updated caption.');
+        return;
+      }
+      await fetch(`/api/versions/${versionId}/revise`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caption: newCaption })
+      });
+      OPEN_DRAWER[versionId] = null;
+      showToast('Updated version saved and sent back for re-approval.');
+      await loadData();
+    }
+
+    async function seedDemo() {
+      await fetch('/api/demo/seed-review-item', { method: 'POST' });
+      ACTIVE_FILTER = 'ALL';
+      showToast('Sample demo post added.');
+      await loadData();
+    }
+
+    async function triggerPipeline(step, loadingMsg, btn) {
+      const allBtns = document.querySelectorAll('.pipeline-btn');
+      const oldText = btn ? btn.textContent : '';
+      allBtns.forEach(b => { b.disabled = true; });
+      if (btn) btn.textContent = 'Working...';
+      showToast(loadingMsg);
+      try {
+        const res = await fetch(`/api/pipeline/trigger/${step}`, { method: 'POST' });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: 'Could not run n8n workflow.' }));
+          alert(err.detail || 'Could not run n8n workflow.');
+          return;
+        }
+        if (step === 'research') {
+          await loadData();
+          switchPageByName('ideas');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showToast('5 new content ideas ready for your review!');
+        } else {
+          ACTIVE_FILTER = 'NEEDS_REVIEW';
+          await loadData();
+          switchPageByName('review');
+          document.getElementById('filterBar').scrollIntoView({ behavior: 'smooth' });
+          showToast(step === 'planning' ? 'Draft posts ready below!' : 'Images & videos ready for review!');
+        }
+      } finally {
+        allBtns.forEach(b => { b.disabled = false; });
+        if (btn) btn.textContent = oldText;
+      }
+    }
+
+    function renderTopSummary() {
+      const active = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
+      const pending = active.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
+      const approved = active.filter(v => v.status === 'APPROVED').length;
+      const blocked = STATE.calendar.filter(c => c.validation_status === 'BLOCKED').length;
+      document.getElementById('summaryPill').textContent =
+        `${pending} waiting for approval  |  ${approved} approved  |  ${blocked} blocked by offer rules`;
+    }
+
+    function latestVersionsByCalendar(calId) {
+      const all = STATE.versions.filter(v => v.calendar_id === calId);
+      const map = {};
+      for (const lang of ['de', 'en', 'fr']) {
+        const list = all.filter(v => v.language === lang).sort((a, b) => b.version_number - a.version_number);
+        if (list.length) map[lang] = list[0];
+      }
+      return { latest: map, all };
+    }
+
+    function matchesFilter(cal, latestMap) {
+      const vals = Object.values(latestMap);
+      if (ACTIVE_FILTER === 'ALL') return true;
+      if (ACTIVE_FILTER === 'BLOCKED') return cal.validation_status === 'BLOCKED';
+      if (ACTIVE_FILTER === 'NEEDS_REVIEW') return vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL');
+      if (ACTIVE_FILTER === 'CHANGES') return vals.some(v => v.status === 'REVISION_REQUESTED');
+      if (ACTIVE_FILTER === 'APPROVED') return vals.length > 0 && vals.every(v => v.status === 'APPROVED');
+      return true;
+    }
+
+    function renderEditableDetails(v) {
+      const p = v.editable_payload_json || {};
+      if (v.editable_source_type === 'CANVA_DESIGN') {
+        const f = p.autofill_fields || {};
+        return `
+          <ul class="details-list">
+            <li><strong>Headline:</strong> ${f.slide_1_headline || '-'}</li>
+            <li><strong>Offer Text:</strong> ${f.slide_2_offer || '-'}</li>
+            <li><strong>Call to Action:</strong> ${f.slide_3_cta || '-'}</li>
+            <li><strong>Editable File:</strong> Canva Template (${v.language.toUpperCase()})</li>
+          </ul>`;
+      }
+      if (v.editable_source_type === 'CREATOMATE_RENDERSCRIPT') {
+        const els = (p.elements || []).filter(e => e.type === 'text');
+        return `
+          <ul class="details-list">
+            ${els.map(e => `<li><strong>${e.name}:</strong> ${e.text}</li>`).join('')}
+            <li><strong>Editable File:</strong> Creatomate Video Template (9:16)</li>
+          </ul>`;
+      }
+      return `
+        <ul class="details-list">
+          <li><strong>Filming Hook:</strong> ${p.hook || '-'}</li>
+          <li><strong>Props Needed:</strong> ${(p.props || []).join(', ')}</li>
+          <li><strong>Shot List:</strong> ${(p.shot_list || []).join(' -> ')}</li>
+        </ul>`;
+    }
+
+    function renderReviewPage() {
+      const cals = STATE.calendar;
+      const counts = { NEEDS_REVIEW: 0, APPROVED: 0, CHANGES: 0, BLOCKED: 0, ALL: cals.length };
+      cals.forEach(c => {
+        const { latest } = latestVersionsByCalendar(c.id);
+        const vals = Object.values(latest);
+        if (c.validation_status === 'BLOCKED') counts.BLOCKED++;
+        if (vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL')) counts.NEEDS_REVIEW++;
+        if (vals.some(v => v.status === 'REVISION_REQUESTED')) counts.CHANGES++;
+        if (vals.length && vals.every(v => v.status === 'APPROVED')) counts.APPROVED++;
+      });
+
+      const filters = [
+        ['NEEDS_REVIEW', `Needs Review (${counts.NEEDS_REVIEW})`],
+        ['CHANGES', `Changes Requested (${counts.CHANGES})`],
+        ['APPROVED', `Approved (${counts.APPROVED})`],
+        ['BLOCKED', `Blocked Offers (${counts.BLOCKED})`],
+        ['ALL', `All Posts (${counts.ALL})`]
+      ];
+      document.getElementById('filterBar').innerHTML = filters.map(([key, label]) => `
+        <button class="filter-pill ${ACTIVE_FILTER === key ? 'active' : ''}" onclick="setFilter('${key}')">${label}</button>
+      `).join('');
+
+      const visible = cals.filter(c => matchesFilter(c, latestVersionsByCalendar(c.id).latest));
+      const feed = document.getElementById('reviewFeed');
+
+      if (!visible.length) {
+        feed.innerHTML = `<div class="post-card" style="text-align:center;color:var(--muted);">
+          No posts in this filter right now. Try switching to <strong>All Posts</strong> above.
+        </div>`;
+        return;
+      }
+
+      feed.innerHTML = visible.map(cal => {
+        const { latest, all } = latestVersionsByCalendar(cal.id);
+        const langs = ['de', 'en', 'fr'].filter(l => latest[l]);
+        const activeLang = (SELECTED_LANG[cal.id] && latest[SELECTED_LANG[cal.id]]) ? SELECTED_LANG[cal.id] : (langs[0] || 'en');
+        const v = latest[activeLang];
+        const streamLabel = STREAM_LABELS[cal.production_stream] || cal.production_stream;
+        const errors = cal.validation_errors || [];
+
+        if (cal.validation_status === 'BLOCKED') {
+          return `
+            <div class="post-card">
+              <div class="post-top">
+                <div>
+                  <h3 class="post-title">${cal.campaign_name}</h3>
+                  <div class="post-meta">${cal.platform.toUpperCase()} | ${cal.format} | Planned for ${cal.planned_date}</div>
+                </div>
+                <span class="badge badge-BLOCKED">Paused by Offer Safety Check</span>
+              </div>
+              <div class="blocked-alert">
+                <strong>Why this was paused:</strong> ${errors.join(' ')}<br/>
+                <span style="font-size:13px;">No post or video was generated. Update the offer in <strong>Approved Offers & Prices</strong> before creating this post.</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (!v) {
+          return `<div class="post-card"><h3 class="post-title">${cal.campaign_name}</h3><div class="post-meta">No language drafts ready yet.</div></div>`;
+        }
+
+        const drawer = OPEN_DRAWER[v.id];
+        const historyCount = all.filter(x => x.language === activeLang).length;
+
+        return `
+          <div class="post-card">
+            <div class="post-top">
+              <div>
+                <h3 class="post-title">${cal.campaign_name}</h3>
+                <div class="post-meta">${cal.platform.toUpperCase()} | ${streamLabel} | Planned for ${cal.planned_date}</div>
+              </div>
+              <span class="badge badge-PASSED">Offer & Price Verified</span>
+            </div>
+
+            <div class="lang-bar">
+              ${langs.map(l => {
+                const lv = latest[l];
+                return `
+                  <button class="lang-btn ${l === activeLang ? 'active' : ''}" onclick="selectLang(${cal.id}, '${l}')">
+                    <span class="dot dot-${lv.status}"></span>
+                    ${LANG_NAMES[l]} (${l.toUpperCase()})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="review-body">
+              <div class="media-frame">
+                ${v.preview_media_url ? (
+                  v.preview_media_url.endsWith('.mp4')
+                    ? `<video controls src="${v.preview_media_url}"></video>`
+                    : `<img src="${v.preview_media_url}" alt="Post preview" />`
+                ) : `<div class="media-empty">Visual preview not generated yet.<br/>(Text & brief are ready on the right.)</div>`}
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <span class="badge badge-${v.status}">${STATUS_LABELS[v.status] || v.status}</span>
+                  <span class="post-meta">Version ${v.version_number}${historyCount > 1 ? ` (${historyCount} total versions)` : ''}</span>
+                </div>
+
+                <div class="caption-box">${v.caption}</div>
+
+                ${v.voiceover_script ? `<div class="vo-box"><strong>Spoken Voiceover:</strong> ${v.voiceover_script}</div>` : ''}
+
+                <details>
+                  <summary>View Design / Filming Details</summary>
+                  ${renderEditableDetails(v)}
+                </details>
+
+                <div class="action-row">
+                  <button class="btn btn-approve" onclick="submitReview(${v.id}, 'APPROVED')">Approve</button>
+                  <button class="btn btn-revise" onclick="toggleDrawer(${v.id}, 'revise')">Request Changes</button>
+                  <button class="btn btn-reject" onclick="submitReview(${v.id}, 'REJECTED')">Reject</button>
+                  ${v.status === 'REVISION_REQUESTED' ? `<button class="btn btn-blue" onclick="toggleDrawer(${v.id}, 'newver')">Enter Updated Caption (v${v.version_number + 1})</button>` : ''}
+                </div>
+
+                ${drawer === 'revise' ? `
+                  <div class="inline-drawer">
+                    <textarea id="fb-${v.id}" rows="2" placeholder="Tell the team what to change (e.g. shorten headline, swap photo)..."></textarea>
+                    <button class="btn btn-revise" onclick="submitReview(${v.id}, 'REVISION_REQUESTED', true)">Send Change Request</button>
+                  </div>
+                ` : ''}
+
+                ${drawer === 'newver' ? `
+                  <div class="inline-drawer">
+                    <div class="post-meta" style="margin-bottom:6px;">Saving a new version marks v${v.version_number} as old and requires fresh approval.</div>
+                    <textarea id="newcap-${v.id}" rows="3">${v.caption}</textarea>
+                    <button class="btn btn-blue" onclick="submitNewRevision(${v.id})">Save v${v.version_number + 1} for Re-Approval</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    let OPEN_IDEA_DRAWER = {};
+
+    function toggleIdeaDrawer(ideaId) {
+      OPEN_IDEA_DRAWER[ideaId] = !OPEN_IDEA_DRAWER[ideaId];
+      renderIdeasPage();
+    }
+
+    async function submitIdeaReview(ideaId, action, needCommentBox = false) {
+      let feedback = '';
+      if (needCommentBox) {
+        const box = document.getElementById(`idea-fb-${ideaId}`);
+        feedback = box ? box.value.trim() : '';
+        if (action === 'CHANGES_REQUESTED' && !feedback) {
+          showToast('Please write what should be changed first.');
+          return;
+        }
+      }
+      await fetch(`/api/ideas/${ideaId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewer_name: getReviewer(),
+          action,
+          feedback
+        })
+      });
+      OPEN_IDEA_DRAWER[ideaId] = false;
+      showToast(action === 'APPROVED' ? 'Content idea approved!' : action === 'CHANGES_REQUESTED' ? 'Change request saved.' : 'Content idea rejected.');
+      await loadData();
+    }
+
+    function renderIdeasPage() {
+      const recs = STATE.recommendations || [];
+      document.getElementById('page-ideas').innerHTML = `
+        <div class="guide-bar">
+          <div><strong>Step 1 before production:</strong> Review each idea below (inspired by 2.5x+ top posts) and click <strong>Approve Idea</strong>, <strong>Request Changes</strong>, or <strong>Reject</strong>.</div>
+          <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('planning', 'Drafting DE/EN/FR posts...', this)">Next: Draft Posts from Ideas &rarr;</button>
+        </div>
+        ${recs.map((r, i) => {
+          const st = r.review_status || 'PENDING_REVIEW';
+          return `
+            <div class="post-card ${st === 'REJECTED' ? 'blocked-card' : ''}">
+              <div class="post-top">
+                <div>
+                  <h3 class="post-title">Idea #${i + 1}: ${r.hook}</h3>
+                  <div class="post-meta">${r.intended_platform.toUpperCase()} | ${r.production_stream.replace('_', ' ')} | Primary language: ${LANG_NAMES[r.target_language] || r.target_language}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="badge badge-${st}">${STATUS_LABELS[st] || st}</span>
+                  <a class="btn btn-soft" style="text-decoration:none;" href="${r.source_url}" target="_blank" rel="noopener">View Inspiration Post</a>
+                </div>
+              </div>
+              <p style="margin:0 0 8px;">${r.idea_summary}</p>
+              <div class="post-meta"><strong>Why it works:</strong> ${r.creative_insight}</div>
+              <div class="post-meta" style="margin-top:4px;"><strong>Production plan:</strong> ${r.creative_brief}</div>
+              ${r.reviewer_feedback ? `<div class="vo-box" style="margin-top:10px;"><strong>Reviewer Note (${r.reviewer_name || 'Reviewer'}):</strong> ${r.reviewer_feedback}</div>` : ''}
+
+              <div class="action-row">
+                <button class="btn btn-approve" onclick="submitIdeaReview(${r.id}, 'APPROVED')">Approve Idea</button>
+                <button class="btn btn-revise" onclick="toggleIdeaDrawer(${r.id})">Request Changes</button>
+                <button class="btn btn-reject" onclick="submitIdeaReview(${r.id}, 'REJECTED')">Reject</button>
+              </div>
+
+              ${OPEN_IDEA_DRAWER[r.id] ? `
+                <div class="inline-drawer">
+                  <textarea id="idea-fb-${r.id}" rows="2" placeholder="What would you like adjusted in this idea or hook?"></textarea>
+                  <button class="btn btn-revise" onclick="submitIdeaReview(${r.id}, 'CHANGES_REQUESTED', true)">Send Idea Feedback</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('') || '<div class="post-card">No ideas generated yet.</div>'}
+      `;
+    }
+
+    function renderOffersPage() {
+      document.getElementById('page-offers').innerHTML = `
+        <div class="guide-bar">
+          <div><strong>Safety rule:</strong> AI can only use prices, dates, and legal disclaimers listed here. Expired or incomplete offers are automatically blocked.</div>
+        </div>
+        <div class="post-card" style="padding:0;overflow:hidden;">
+          <table>
+            <thead><tr><th>Offer Name</th><th>Price</th><th>Valid Dates</th><th>Terms & Disclaimers (EN / FR / DE)</th></tr></thead>
+            <tbody>
+              ${STATE.guardrails.map(g => `
+                <tr>
+                  <td><strong>${g.product_name}</strong><div class="post-meta">${g.product_code}</div></td>
+                  <td><strong>CHF ${g.price_chf ?? 'Missing'}</strong></td>
+                  <td>${g.valid_from} to ${g.valid_until}</td>
+                  <td>
+                    <div>${g.promo_terms || '<em>Missing terms</em>'}</div>
+                    <div class="post-meta" style="margin-top:6px;">
+                      EN: ${g.disclaimer_en || '<span style="color:#dc2626;">Missing</span>'}<br/>
+                      FR: ${g.disclaimer_fr || '<span style="color:#dc2626;">Missing</span>'}<br/>
+                      DE: ${g.disclaimer_de || '<span style="color:#dc2626;">Missing</span>'}
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderSummaryPage() {
+      const acc = STATE.acceptance || { all_passed: false, checks: [], media_files: [] };
+      const totalCost = STATE.costs.reduce((s, c) => s + Number(c.estimated_cost_usd || 0), 0).toFixed(4);
+      document.getElementById('page-summary').innerHTML = `
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Trial Readiness Checklist</h3>
+              <div class="post-meta">Automatic verification of the paid trial deliverables</div>
+            </div>
+            <span class="badge ${acc.all_passed ? 'badge-PASSED' : 'badge-PENDING_HUMAN_APPROVAL'}">${acc.all_passed ? 'All Checks Passed' : 'In Progress'}</span>
+          </div>
+          <table>
+            <thead><tr><th>Check</th><th>Status</th><th>Details</th></tr></thead>
+            <tbody>
+              ${acc.checks.map(ch => `
+                <tr>
+                  <td>${ch.criterion}</td>
+                  <td><span class="badge ${ch.passed ? 'badge-PASSED' : 'badge-BLOCKED'}">${ch.passed ? 'Passed' : 'Pending'}</span></td>
+                  <td>${ch.detail}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Trial API Usage & Cost Report</h3>
+              <div class="post-meta">Total logged spend: <strong>$${totalCost} USD</strong></div>
+            </div>
+            <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/cost-report?format=csv">Download CSV Report</a>
+          </div>
+          <table>
+            <thead><tr><th>Tool</th><th>Action</th><th>Mode</th><th>Estimated Cost</th></tr></thead>
+            <tbody>
+              ${STATE.costs.map(c => `
+                <tr><td>${c.service_name}</td><td>${c.operation}</td><td>${c.is_mock ? 'Test (Mock)' : 'Live'}</td><td>$${c.estimated_cost_usd}</td></tr>
+              `).join('') || '<tr><td colspan="4">No usage logged yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    initReviewer();
+    loadData();
+  </script>
+</body>
+</html>

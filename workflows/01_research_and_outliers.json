@@ -1,0 +1,207 @@
+{
+  "name": "01 - Research, Outlier Scoring (>=2.5x) & 5 Recommendations",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "Manual Trigger (Test Now)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Schedule Trigger (Weekly Mon 08:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "run-research",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger-1",
+      "name": "Webhook Trigger (POST /webhook/run-research)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        520
+      ],
+      "webhookId": "dominos-run-research"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://worker:8000/api/research/watchlist",
+        "options": {}
+      },
+      "id": "http-watchlist-1",
+      "name": "1. Fetch 10 Watchlist Accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/research/collect-mock-posts",
+        "options": {}
+      },
+      "id": "http-collect-1",
+      "name": "2. Collect Posts (Mock Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/research/score-outliers",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.posts) }}",
+        "options": {}
+      },
+      "id": "http-score-1",
+      "name": "3. Score Outliers (>= 2.5x Rule)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/research/generate-recommendations",
+        "options": {}
+      },
+      "id": "http-recs-1",
+      "name": "4. Generate 5 Source-Linked Recommendations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Domino's Switzerland: Research Pipeline (Trial)\n\n- **Step 1:** Reads the 10 approved IG/TikTok accounts from Postgres.\n- **Step 2:** Collects recent posts. Currently uses Mock Apify (`MOCK_MODE=true`); once the client shares `APIFY_API_TOKEN`, replace Step 2 with an Apify Actor HTTP Request.\n- **Step 3:** FastAPI compares each post against the account baseline and flags `is_outlier = true` only when ratio >= 2.5x.\n- **Step 4:** Generates 5 source-linked ideas (1 static, 1 carousel, 1 AI video, 2 employee concepts) and logs API usage.",
+        "height": 220,
+        "width": 520
+      },
+      "id": "sticky-note-1",
+      "name": "Workflow Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Test Now)": {
+      "main": [
+        [
+          {
+            "node": "1. Fetch 10 Watchlist Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (Weekly Mon 08:00)": {
+      "main": [
+        [
+          {
+            "node": "1. Fetch 10 Watchlist Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (POST /webhook/run-research)": {
+      "main": [
+        [
+          {
+            "node": "1. Fetch 10 Watchlist Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Fetch 10 Watchlist Accounts": {
+      "main": [
+        [
+          {
+            "node": "2. Collect Posts (Mock Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Collect Posts (Mock Apify)": {
+      "main": [
+        [
+          {
+            "node": "3. Score Outliers (>= 2.5x Rule)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Score Outliers (>= 2.5x Rule)": {
+      "main": [
+        [
+          {
+            "node": "4. Generate 5 Source-Linked Recommendations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

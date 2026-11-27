@@ -1,0 +1,166 @@
+{
+  "name": "02 - Sample Content Calendar, Guardrail Gate & EN-FR-DE Localisation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-2",
+      "name": "Manual Trigger (Test Now)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "run-planning",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger-2",
+      "name": "Webhook Trigger (POST /webhook/run-planning)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        420
+      ],
+      "webhookId": "dominos-run-planning"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/planning/build-calendar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"include_blocker_test\": true}",
+        "options": {}
+      },
+      "id": "http-build-cal-2",
+      "name": "1. Build Calendar & Validate Guardrails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-passed-gt-0",
+              "leftValue": "={{ $json.passed_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-passed-2",
+      "name": "IF: Any Items Passed Guardrails?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/planning/localise-all",
+        "options": {}
+      },
+      "id": "http-localise-2",
+      "name": "2. Localise PASSED Items (EN / FR / DE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Domino's Switzerland: Planning & Guardrail Gate\n\n- **Webhook vs Manual:** Either click Execute Workflow OR send a `POST` request to `http://localhost:5678/webhook-test/run-planning`.\n- **Step 1:** Builds IG/TikTok calendar slots from Workflow 1's 5 recommendations + adds 1 expired test offer (`CH_EXPIRED_TEST_OFFER`) to prove the guardrail blocks bad data.\n- **IF Node:** Checks `passed_count > 0` before continuing.\n- **Step 2:** Localises ONLY `PASSED` items into EN, FR, and DE using strict prices & disclaimers from `brand_guardrails`, leaving `BLOCKED` items unrendered.",
+        "height": 230,
+        "width": 560
+      },
+      "id": "sticky-note-2",
+      "name": "Workflow Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Test Now)": {
+      "main": [
+        [
+          {
+            "node": "1. Build Calendar & Validate Guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (POST /webhook/run-planning)": {
+      "main": [
+        [
+          {
+            "node": "1. Build Calendar & Validate Guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Build Calendar & Validate Guardrails": {
+      "main": [
+        [
+          {
+            "node": "IF: Any Passed Items?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Any Passed Items?": {
+      "main": [
+        [
+          {
+            "node": "2. Localise PASSED Items (EN / FR / DE)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

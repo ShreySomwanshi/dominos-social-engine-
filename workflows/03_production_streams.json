@@ -1,0 +1,144 @@
+{
+  "name": "03 - Three Content Production Streams (Canva, Creatomate, FFmpeg)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-3",
+      "name": "Manual Trigger (Test Now)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "run-production",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger-3",
+      "name": "Webhook Trigger (POST /webhook/run-production)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        420
+      ],
+      "webhookId": "dominos-run-production"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/production/render-stream-a",
+        "options": {}
+      },
+      "id": "http-stream-a-3",
+      "name": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/production/render-stream-b",
+        "options": {}
+      },
+      "id": "http-stream-b-3",
+      "name": "2. Stream B: AI Video (Creatomate / MP4 DE-EN-FR)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://worker:8000/api/production/process-employee-sample",
+        "options": {}
+      },
+      "id": "http-stream-c-3",
+      "name": "3. Stream C: Employee Video (FFmpeg 9:16 + Loudnorm)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Domino's Switzerland: Three Production Streams\n\n- **Stream A (AI Design):** Calls Canva Autofill API (or Pillow PNG renderer in `MOCK_MODE=true`) for `PASSED` static/carousel drafts.\n- **Stream B (AI Video):** Calls fal.ai + ElevenLabs + Creatomate RenderScript (or FFmpeg 9:16 renderer in `MOCK_MODE=true`) and saves `.renderscript.json` + `.mp4`.\n- **Stream C (Employee Video):** Crops raw horizontal clip to 9:16 vertical, normalizes audio (`loudnorm`), and burns captions.\n- **Output:** All previews appear inline on `http://localhost:8000/dashboard` in `PENDING_HUMAN_APPROVAL`.",
+        "height": 230,
+        "width": 620
+      },
+      "id": "sticky-note-3",
+      "name": "Workflow Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Test Now)": {
+      "main": [
+        [
+          {
+            "node": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (POST /webhook/run-production)": {
+      "main": [
+        [
+          {
+            "node": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Stream A: AI Design (Canva / PNG DE-EN-FR)": {
+      "main": [
+        [
+          {
+            "node": "2. Stream B: AI Video (Creatomate / MP4 DE-EN-FR)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Stream B: AI Video (Creatomate / MP4 DE-EN-FR)": {
+      "main": [
+        [
+          {
+            "node": "3. Stream C: Employee Video (FFmpeg 9:16 + Loudnorm)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

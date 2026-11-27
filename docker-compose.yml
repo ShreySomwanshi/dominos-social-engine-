@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dominos_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dominos_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-dominos_engine}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dominos_admin} -d ${POSTGRES_DB:-dominos_engine}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: dominos_n8n
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:${N8N_PORT:-5678}/
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Europe/Zurich}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-replace_with_random_32_char_secret_key}
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/files/workflows
+
+  worker:
+    build: ./worker
+    container_name: dominos_worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-dominos_admin}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-local_dev_password_change_me}
+      - POSTGRES_DB=${POSTGRES_DB:-dominos_engine}
+      - MOCK_MODE=${MOCK_MODE:-true}
+      - PUBLISHING_MODE=${PUBLISHING_MODE:-PREVIEW_ONLY}
+      - N8N_INTERNAL_URL=${N8N_INTERNAL_URL:-http://n8n:5678}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o}
+      - LOCAL_TTS_URL=${LOCAL_TTS_URL:-}
+      - CANVA_ACCESS_TOKEN=${CANVA_ACCESS_TOKEN:-}
+      - CREATOMATE_API_KEY=${CREATOMATE_API_KEY:-}
+      - FAL_KEY=${FAL_KEY:-}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+    volumes:
+      - ./media:/app/media
+    ports:
+      - "${WORKER_PORT:-8000}:8000"
+
+volumes:
+  postgres_data:
+  n8n_data:
