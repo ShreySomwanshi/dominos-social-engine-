@@ -59,7 +59,7 @@
         "options": {}
       },
       "id": "http-watchlist-1",
-      "name": "1. Fetch 10 Watchlist Accounts",
+      "name": "1. Fetch Watchlist Accounts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -70,11 +70,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://worker:8000/api/research/collect-mock-posts",
-        "options": {}
+        "url": "http://worker:8000/api/research/collect-posts",
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-collect-1",
-      "name": "2. Collect Posts (Mock Apify)",
+      "name": "2. Collect Watchlist Posts (Apify / Free Fallback)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -89,7 +91,9 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.posts) }}",
-        "options": {}
+        "options": {
+          "timeout": 120000
+        }
       },
       "id": "http-score-1",
       "name": "3. Score Outliers (>= 2.5x Rule)",
@@ -104,7 +108,9 @@
       "parameters": {
         "method": "POST",
         "url": "http://worker:8000/api/research/generate-recommendations",
-        "options": {}
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-recs-1",
       "name": "4. Generate 5 Source-Linked Recommendations",
@@ -117,7 +123,7 @@
     },
     {
       "parameters": {
-        "content": "## Domino's Switzerland: Research Pipeline (Trial)\n\n- **Step 1:** Reads the 10 approved IG/TikTok accounts from Postgres.\n- **Step 2:** Collects recent posts. Currently uses Mock Apify (`MOCK_MODE=true`); once the client shares `APIFY_API_TOKEN`, replace Step 2 with an Apify Actor HTTP Request.\n- **Step 3:** FastAPI compares each post against the account baseline and flags `is_outlier = true` only when ratio >= 2.5x.\n- **Step 4:** Generates 5 source-linked ideas (1 static, 1 carousel, 1 AI video, 2 employee concepts) and logs API usage.",
+        "content": "## Domino's Switzerland: Research Pipeline (Trial)\n\n- **Step 1:** Reads active IG/TikTok watchlist accounts from Postgres (12 Swiss accounts).\n- **Step 2:** Collects recent posts via Apify when `APIFY_API_TOKEN` is set, else free TikTok (`yt-dlp`) + mock fallback.\n- **Step 3:** FastAPI computes median baselines and flags `is_outlier = true` only when ratio >= 2.5x.\n- **Step 4:** Generates 5 source-linked ideas (1 static, 1 carousel, 1 AI video, 2 employee concepts) and logs API usage.",
         "height": 220,
         "width": 520
       },
@@ -136,7 +142,7 @@
       "main": [
         [
           {
-            "node": "1. Fetch 10 Watchlist Accounts",
+            "node": "1. Fetch Watchlist Accounts",
             "type": "main",
             "index": 0
           }
@@ -147,7 +153,7 @@
       "main": [
         [
           {
-            "node": "1. Fetch 10 Watchlist Accounts",
+            "node": "1. Fetch Watchlist Accounts",
             "type": "main",
             "index": 0
           }
@@ -158,25 +164,25 @@
       "main": [
         [
           {
-            "node": "1. Fetch 10 Watchlist Accounts",
+            "node": "1. Fetch Watchlist Accounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "1. Fetch 10 Watchlist Accounts": {
+    "1. Fetch Watchlist Accounts": {
       "main": [
         [
           {
-            "node": "2. Collect Posts (Mock Apify)",
+            "node": "2. Collect Watchlist Posts (Apify / Free Fallback)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "2. Collect Posts (Mock Apify)": {
+    "2. Collect Watchlist Posts (Apify / Free Fallback)": {
       "main": [
         [
           {

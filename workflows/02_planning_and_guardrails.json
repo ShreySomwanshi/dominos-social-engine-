@@ -84,7 +84,9 @@
       "parameters": {
         "method": "POST",
         "url": "http://worker:8000/api/planning/localise-all",
-        "options": {}
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-localise-2",
       "name": "2. Localise PASSED Items (EN / FR / DE)",

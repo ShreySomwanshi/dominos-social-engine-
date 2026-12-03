@@ -33,7 +33,9 @@
       "parameters": {
         "method": "POST",
         "url": "http://worker:8000/api/production/render-stream-a",
-        "options": {}
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-stream-a-3",
       "name": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
@@ -48,7 +50,9 @@
       "parameters": {
         "method": "POST",
         "url": "http://worker:8000/api/production/render-stream-b",
-        "options": {}
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-stream-b-3",
       "name": "2. Stream B: AI Video (Creatomate / MP4 DE-EN-FR)",
@@ -63,7 +67,9 @@
       "parameters": {
         "method": "POST",
         "url": "http://worker:8000/api/production/process-employee-sample",
-        "options": {}
+        "options": {
+          "timeout": 300000
+        }
       },
       "id": "http-stream-c-3",
       "name": "3. Stream C: Employee Video (FFmpeg 9:16 + Loudnorm)",

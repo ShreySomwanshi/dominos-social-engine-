@@ -2,18 +2,20 @@
 -- Mock Seed Data for Local Trial Development (Before Client Keys Arrive)
 -- =============================================================================
 
--- 10 Mock Public Watchlist Accounts (5 Instagram + 5 TikTok)
+-- 12 Swiss Public Watchlist Accounts (6 Instagram + 6 TikTok)
 INSERT INTO watchlist_accounts (platform, handle, account_url, category, baseline_views, baseline_eng) VALUES
-('instagram', 'dominos_uk_mock',      'https://instagram.com/dominos_uk_mock',      'dominos_intl',  45000, 1200),
-('instagram', 'dominos_fr_mock',      'https://instagram.com/dominos_fr_mock',      'dominos_intl',  32000,  850),
-('instagram', 'swiss_pizza_co_mock',  'https://instagram.com/swiss_pizza_co_mock',  'competitor',    18000,  520),
-('instagram', 'zurich_eats_mock',     'https://instagram.com/zurich_eats_mock',     'food_creator',  25000,  950),
-('instagram', 'geneva_foodies_mock',  'https://instagram.com/geneva_foodies_mock',  'food_creator',  21000,  740),
-('tiktok',    'dominos_de_mock',      'https://tiktok.com/@dominos_de_mock',        'dominos_intl',  80000, 3400),
-('tiktok',    'dominos_nl_mock',      'https://tiktok.com/@dominos_nl_mock',        'dominos_intl',  65000, 2600),
-('tiktok',    'alpine_bites_mock',    'https://tiktok.com/@alpine_bites_mock',      'food_creator',  40000, 1500),
-('tiktok',    'burger_rival_ch_mock', 'https://tiktok.com/@burger_rival_ch_mock',   'competitor',    29000,  900),
-('tiktok',    'fastfood_swiss_mock',  'https://tiktok.com/@fastfood_swiss_mock',    'competitor',    22000,  710)
+('instagram', 'dominos_ch',                 'https://www.instagram.com/dominos_ch/',                 'brand_self', 0, 0),
+('instagram', 'diecipizza',                 'https://www.instagram.com/diecipizza/',                 'competitor', 0, 0),
+('instagram', 'pizzeria_ristorante_molino', 'https://www.instagram.com/pizzeria_ristorante_molino/', 'competitor', 0, 0),
+('instagram', 'luigiarestaurant',           'https://www.instagram.com/luigiarestaurant/',           'competitor', 0, 0),
+('instagram', 'luigia_pizzeria',            'https://www.instagram.com/luigia_pizzeria/',            'competitor', 0, 0),
+('instagram', 'pizzanationzurich',          'https://www.instagram.com/pizzanationzurich/',          'competitor', 0, 0),
+('tiktok',    'diecipizza',                 'https://www.tiktok.com/@diecipizza',                    'competitor', 0, 0),
+('tiktok',    'diecipizza_fr',              'https://www.tiktok.com/@diecipizza_fr',                 'competitor', 0, 0),
+('tiktok',    'luigia_restaurant',          'https://www.tiktok.com/@luigia_restaurant',             'competitor', 0, 0),
+('tiktok',    'santaluciaschweiz',          'https://www.tiktok.com/@santaluciaschweiz',             'competitor', 0, 0),
+('tiktok',    'justeat_switzerland',        'https://www.tiktok.com/@justeat_switzerland',           'competitor', 0, 0),
+('tiktok',    'burgerking_ch',              'https://www.tiktok.com/@burgerking_ch',                 'competitor', 0, 0)
 ON CONFLICT (platform, handle) DO NOTHING;
 
 -- 5 Approved Product/Offer Records (Includes 1 intentionally expired/incomplete record to test the blocker!)

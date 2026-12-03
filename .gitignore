@@ -5,4 +5,6 @@ __pycache__/
 media/*.mp4
 media/*.png
 media/*.renderscript.json
+media/.canva_tokens.json
+media/.raw_employee_source.txt
 !media/.gitkeep

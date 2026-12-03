@@ -46,6 +46,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      - DATABASE_URL=${DATABASE_URL:-}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
       - POSTGRES_USER=${POSTGRES_USER:-dominos_admin}
@@ -55,15 +56,27 @@ services:
       - PUBLISHING_MODE=${PUBLISHING_MODE:-PREVIEW_ONLY}
       - N8N_INTERNAL_URL=${N8N_INTERNAL_URL:-http://n8n:5678}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - LLM_BASE_URL=${LLM_BASE_URL:-}
       - LLM_MODEL=${LLM_MODEL:-gpt-4o}
       - LOCAL_TTS_URL=${LOCAL_TTS_URL:-}
+      - APIFY_API_TOKEN=${APIFY_API_TOKEN:-}
+      - CANVA_CLIENT_ID=${CANVA_CLIENT_ID:-}
+      - CANVA_CLIENT_SECRET=${CANVA_CLIENT_SECRET:-}
+      - CANVA_REDIRECT_URI=${CANVA_REDIRECT_URI:-http://127.0.0.1:8000/api/canva/callback}
+      - CANVA_SCOPES=${CANVA_SCOPES:-}
+      - CANVA_BRAND_TEMPLATE_ID=${CANVA_BRAND_TEMPLATE_ID:-}
       - CANVA_ACCESS_TOKEN=${CANVA_ACCESS_TOKEN:-}
       - CREATOMATE_API_KEY=${CREATOMATE_API_KEY:-}
+      - USE_CREATOMATE_CLOUD=${USE_CREATOMATE_CLOUD:-false}
+      - PIXABAY_API_KEY=${PIXABAY_API_KEY:-}
+      - PEXELS_API_KEY=${PEXELS_API_KEY:-}
       - FAL_KEY=${FAL_KEY:-}
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
     volumes:
       - ./media:/app/media
+      - ./worker/app:/app/app
     ports:
       - "${WORKER_PORT:-8000}:8000"
 

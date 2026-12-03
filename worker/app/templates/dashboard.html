@@ -311,7 +311,7 @@
       gap: 10px;
     }
     footer a, footer button { color: var(--muted); background: none; border: none; padding: 0; font-size: 12px; cursor: pointer; text-decoration: underline; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -324,6 +324,151 @@
       font-weight: 600;
       box-shadow: 0 10px 25px rgba(0,0,0,0.2);
       z-index: 999;
+    }
+
+    .pipeline-status {
+      margin-top: 12px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #032136 0%, #063554 100%);
+      color: #fff;
+      border: 1px solid #0e4a73;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(3, 33, 54, 0.16);
+    }
+    .pipeline-status.error {
+      background: var(--red-bg);
+      border-color: #fecaca;
+      color: var(--red-fg);
+    }
+    .pipeline-status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-weight: 700;
+    }
+    .tracker-clock {
+      background: rgba(255,255,255,0.14);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+    }
+    .tracker-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 10px;
+    }
+    .tracker-step {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      color: #cbd5e1;
+      transition: all 0.25s ease;
+    }
+    .tracker-step.active {
+      background: var(--red);
+      border-color: #ff6b81;
+      color: #fff;
+      animation: trackerPulse 1.5s infinite;
+    }
+    .tracker-step.done {
+      background: #16a34a;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    @keyframes trackerPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(227,24,55,0.5); }
+      50% { transform: scale(1.01); box-shadow: 0 0 0 6px rgba(227,24,55,0); }
+    }
+    .tracker-sub {
+      font-size: 12px;
+      color: #bae6fd;
+      margin-top: 4px;
+    }
+    .progress-track {
+      height: 10px;
+      background: rgba(255,255,255,0.16);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, var(--red));
+      transition: width 0.5s ease;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 16, 28, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1200;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-card {
+      background: #0f172a;
+      color: #fff;
+      border-radius: 16px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 94vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .modal-head {
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .modal-close {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .modal-media {
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      background: #031524;
+    }
+    .modal-media img {
+      max-height: 76vh;
+      max-width: 100%;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+    .modal-nav {
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      font-size: 13px;
     }
   </style>
 </head>
@@ -360,15 +505,19 @@
     <div class="nav-tabs">
       <button id="nav-review" class="nav-btn active" onclick="switchPage('review', this)">1. Posts to Review</button>
       <button id="nav-ideas" class="nav-btn" onclick="switchPage('ideas', this)">2. Content Ideas</button>
-      <button id="nav-offers" class="nav-btn" onclick="switchPage('offers', this)">3. Approved Offers & Prices</button>
-      <button id="nav-summary" class="nav-btn" onclick="switchPage('summary', this)">4. Trial Summary & Costs</button>
+      <button id="nav-calendar" class="nav-btn" onclick="switchPage('calendar', this)">3. Content Calendar</button>
+      <button id="nav-offers" class="nav-btn" onclick="switchPage('offers', this)">4. Approved Offers &amp; Prices</button>
+      <button id="nav-summary" class="nav-btn" onclick="switchPage('summary', this)">5. Trial Summary &amp; Costs</button>
+      <button id="nav-media" class="nav-btn" onclick="switchPage('media', this)">6. Media Archive</button>
     </div>
+
+    <div id="pipelineStatus" class="pipeline-status hidden" style="margin-bottom:16px;"></div>
 
     <!-- PAGE 1: CONTENT REVIEW -->
     <div id="page-review">
       <div class="guide-bar">
         <div>
-          <strong>How to review:</strong> Pick a language tab (<strong>DE / EN / FR</strong>), check the image or video + caption, then click <strong>Approve</strong> or <strong>Request Changes</strong>.
+          <strong>How to review:</strong> Pick a language tab (<strong>German / English / French</strong>), check the image or video + caption, then click <strong>Approve</strong> or <strong>Request Changes</strong>.
         </div>
         <button class="btn btn-soft" onclick="refreshNow(this)">Refresh List</button>
       </div>
@@ -380,26 +529,46 @@
             <span class="post-meta">Run each automated step or run all 3 to refresh your review queue.</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('research', '1. Finding new ideas...', this)">1. Find Ideas</button>
-            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('planning', '2. Drafting DE/EN/FR posts...', this)">2. Draft Posts</button>
-            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('production', '3. Rendering images & videos...', this)">3. Create Media</button>
-            <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('all', 'Running full content pipeline...', this)">Run All 3 Steps</button>
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('research', 'Finding viral competitor ideas...', this)">1. Find Ideas</button>
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('planning', 'Drafting German, English & French posts...', this)">2. Draft Posts</button>
+            <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('production', 'Creating Canva designs & videos...', this)">3. Create Media</button>
+            <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('all', 'Running full 3-step pipeline...', this)">Run All 3 Steps</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>Store Team Video (Stream C):</strong>
+            <span class="post-meta">Upload a real clip (.mp4 / .mov) for 9:16 crop + free Whisper speech subtitles.</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="employeeTargetCal" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+              <option value="">All Store Team Posts</option>
+            </select>
+            <input id="employeeVideoFile" type="file" accept="video/*" style="font-size:13px;" />
+            <button class="btn btn-soft" onclick="uploadEmployeeVideo(this)">Upload &amp; Auto-Subtitle</button>
           </div>
         </div>
       </div>
 
       <div class="filters" id="filterBar"></div>
+      <div class="filters" id="langFilterBar" style="margin-top:-10px;"></div>
       <div id="reviewFeed"></div>
     </div>
 
     <!-- PAGE 2: CONTENT IDEAS -->
     <div id="page-ideas" class="hidden"></div>
 
-    <!-- PAGE 3: APPROVED OFFERS -->
+    <!-- PAGE 3: CONTENT CALENDAR -->
+    <div id="page-calendar" class="hidden"></div>
+
+    <!-- PAGE 4: APPROVED OFFERS -->
     <div id="page-offers" class="hidden"></div>
 
-    <!-- PAGE 4: TRIAL SUMMARY & COSTS -->
+    <!-- PAGE 5: TRIAL SUMMARY & COSTS -->
     <div id="page-summary" class="hidden"></div>
+
+    <!-- PAGE 6: MEDIA ARCHIVE -->
+    <div id="page-media" class="hidden"></div>
 
     <footer>
       <span>Domino's Switzerland AI Content Engine (Trial Preview)</span>
@@ -412,11 +581,38 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <div id="previewModal" class="modal-backdrop hidden" onclick="if(event.target === this) closePreviewModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="modalTitle">Design Preview</span>
+        <button class="modal-close" onclick="closePreviewModal()">Close (Esc)</button>
+      </div>
+      <div class="modal-media">
+        <img id="modalImg" src="" alt="Zoomed design preview" />
+      </div>
+      <div id="modalNav" class="modal-nav hidden">
+        <button class="modal-close" onclick="stepPreviewModal(-1)">&larr; Prev Slide</button>
+        <span id="modalCounter">Slide 1 of 3</span>
+        <button class="modal-close" onclick="stepPreviewModal(1)">Next Slide &rarr;</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let STATE = null;
+    let ACTIVE_PAGE = 'review';
     let ACTIVE_FILTER = 'NEEDS_REVIEW';
+    let ACTIVE_LANG_FILTER = 'ALL';
     let SELECTED_LANG = {};
     let OPEN_DRAWER = {};
+    let RENDER_NONCE = Date.now();
+
+    function formatTs(iso) {
+      if (!iso) return 'Not run yet';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString([], { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
 
     const STATUS_LABELS = {
       PENDING_HUMAN_APPROVAL: 'Waiting for Your Approval',
@@ -434,7 +630,7 @@
       employee_video: 'Store Team Video'
     };
 
-    const LANG_NAMES = { en: 'English', fr: 'Français', de: 'Deutsch' };
+    const LANG_NAMES = { en: 'English', fr: 'French', de: 'German' };
 
     function initReviewer() {
       const saved = localStorage.getItem('dominos_reviewer_name') || 'Nico Crawford';
@@ -449,6 +645,10 @@
       return document.getElementById('globalReviewer').value.trim() || 'Nico Crawford';
     }
 
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -457,11 +657,15 @@
     }
 
     function switchPage(page, btn) {
+      ACTIVE_PAGE = page;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      ['review', 'ideas', 'offers', 'summary'].forEach(p => {
+      ['review', 'ideas', 'calendar', 'offers', 'summary', 'media'].forEach(p => {
         document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
       });
+      if (page === 'media' && STATE) {
+        renderMediaPage();
+      }
     }
 
     function switchPageByName(page) {
@@ -473,7 +677,7 @@
       btn.disabled = true;
       btn.textContent = 'Refreshing...';
       try {
-        await loadData();
+        await loadData(true);
         const t = new Date().toLocaleTimeString();
         showToast(`List refreshed at ${t}`);
       } finally {
@@ -487,6 +691,16 @@
       renderReviewPage();
     }
 
+    function setLangFilter(lf) {
+      ACTIVE_LANG_FILTER = lf;
+      if (lf === 'ALL') {
+        SELECTED_LANG = {};
+      } else if (STATE && STATE.calendar) {
+        STATE.calendar.forEach(c => { SELECTED_LANG[c.id] = lf; });
+      }
+      renderReviewPage();
+    }
+
     function selectLang(calId, lang) {
       SELECTED_LANG[calId] = lang;
       renderReviewPage();
@@ -496,17 +710,28 @@
       const curr = OPEN_DRAWER[versionId];
       OPEN_DRAWER[versionId] = (curr === mode) ? null : mode;
       renderReviewPage();
+      if (OPEN_DRAWER[versionId]) {
+        const elId = mode === 'revise' ? `fb-${versionId}` : `newcap-${versionId}`;
+        const el = document.getElementById(elId);
+        if (el) el.focus();
+      }
     }
 
-    async function loadData() {
-      const [res, accRes] = await Promise.all([
+    async function loadData(refreshMedia = false) {
+      if (refreshMedia) {
+        RENDER_NONCE = Date.now();
+      }
+      const [res, accRes, canvaRes, mediaRes] = await Promise.all([
         fetch('/api/dashboard-data'),
-        fetch('/api/handover/acceptance-status')
+        fetch('/api/handover/acceptance-status'),
+        fetch('/api/canva/status').catch(() => null),
+        fetch('/api/media/library').catch(() => null)
       ]);
       STATE = await res.json();
       STATE.acceptance = await accRes.json();
+      STATE.canva = canvaRes ? await canvaRes.json() : { connected: false, brand_templates: [] };
+      STATE.mediaLibrary = mediaRes ? await mediaRes.json() : { total_files: 0, active_count: 0, archived_count: 0, files: [] };
 
-      // If no items need review right now, automatically show All Posts so screen is never blank
       const activeVersions = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
       const pendingCount = activeVersions.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
       if (ACTIVE_FILTER === 'NEEDS_REVIEW' && pendingCount === 0 && STATE.calendar.length > 0) {
@@ -516,8 +741,12 @@
       renderTopSummary();
       renderReviewPage();
       renderIdeasPage();
+      renderCalendarPage();
       renderOffersPage();
       renderSummaryPage();
+      if (ACTIVE_PAGE === 'media') {
+        renderMediaPage();
+      }
     }
 
     async function submitReview(versionId, action, needCommentBox = false) {
@@ -530,7 +759,7 @@
           return;
         }
       }
-      await fetch(`/api/versions/${versionId}/review`, {
+      const res = await fetch(`/api/versions/${versionId}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -539,25 +768,162 @@
           feedback
         })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Could not save review.' }));
+        showToast(err.detail || 'Could not save review.');
+        return;
+      }
       OPEN_DRAWER[versionId] = null;
-      showToast(action === 'APPROVED' ? 'Post approved!' : action === 'REVISION_REQUESTED' ? 'Changes requested.' : 'Post rejected.');
+      showToast(
+        action === 'APPROVED'
+          ? 'Language approved! Visible in Approved tab.'
+          : action === 'REVISION_REQUESTED'
+            ? 'Change request saved! Visible in Changes Requested.'
+            : 'Language rejected! Visible in Rejected tab.'
+      );
+      await loadData();
+    }
+
+    async function rejectPost(calId) {
+      const { latest } = latestVersionsByCalendar(calId);
+      const targets = Object.values(latest);
+      if (!targets.length) return;
+      for (const v of targets) {
+        const res = await fetch(`/api/versions/${v.id}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reviewer_name: getReviewer(),
+            action: 'REJECTED',
+            feedback: ''
+          })
+        });
+        if (!res.ok) {
+          showToast('Could not reject post.');
+          return;
+        }
+        OPEN_DRAWER[v.id] = null;
+      }
+      showToast('Post moved to Rejected.');
+      await loadData();
+    }
+
+    async function approveAllLanguages(calId) {
+      const { latest } = latestVersionsByCalendar(calId);
+      const targets = Object.values(latest).filter(v => v.status !== 'APPROVED');
+      if (!targets.length) {
+        showToast('All 3 languages are already approved.');
+        return;
+      }
+      for (const v of targets) {
+        const res = await fetch(`/api/versions/${v.id}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reviewer_name: getReviewer(),
+            action: 'APPROVED',
+            feedback: ''
+          })
+        });
+        if (!res.ok) {
+          showToast('Failed while approving one of the languages.');
+          return;
+        }
+      }
+      showToast('All 3 languages (German, English, French) approved!');
+      await loadData();
+    }
+
+    async function undoVersionReview(versionId) {
+      const res = await fetch(`/api/versions/${versionId}/reset-review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewer_name: getReviewer(),
+          feedback: 'Reviewer undid decision from dashboard'
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Could not undo decision.' }));
+        showToast(err.detail || 'Could not undo decision.');
+        return;
+      }
+      OPEN_DRAWER[versionId] = null;
+      showToast('Language moved back to Needs Review!');
+      await loadData();
+    }
+
+    async function undoPostReview(calId) {
+      const res = await fetch(`/api/calendar/${calId}/reset-review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewer_name: getReviewer(),
+          feedback: 'Reviewer restored post from dashboard'
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Could not restore post.' }));
+        showToast(err.detail || 'Could not restore post.');
+        return;
+      }
+      showToast('Post restored to Needs Review!');
       await loadData();
     }
 
     async function submitNewRevision(versionId) {
       const box = document.getElementById(`newcap-${versionId}`);
+      const hookBox = document.getElementById(`newhook-${versionId}`);
+      const voBox = document.getElementById(`newvo-${versionId}`);
       const newCaption = box ? box.value.trim() : '';
+      const newHeadline = hookBox ? hookBox.value.trim() : null;
+      const newVo = voBox ? voBox.value.trim() : null;
       if (!newCaption) {
         showToast('Please enter the updated caption.');
         return;
       }
-      await fetch(`/api/versions/${versionId}/revise`, {
+      showToast('Saving v2 and regenerating preview media...');
+      const body = { caption: newCaption, rerender_media: true };
+      if (newHeadline) body.headline = newHeadline;
+      if (newVo) body.voiceover_script = newVo;
+      const res = await fetch(`/api/versions/${versionId}/revise`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ caption: newCaption })
+        body: JSON.stringify(body)
       });
+      if (!res.ok) {
+        showToast('Could not save updated caption.');
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
       OPEN_DRAWER[versionId] = null;
-      showToast('Updated version saved and sent back for re-approval.');
+      const rerendered = data.rerender && data.rerender.rendered ? ' Preview media regenerated!' : '';
+      showToast(`v${(data.new_version && data.new_version.version_number) || '2'} saved for re-approval.${rerendered}`);
+      await loadData(Boolean(data.rerender && data.rerender.rendered));
+    }
+
+    async function reschedulePost(calId) {
+      const input = document.getElementById(`cal-date-${calId}`);
+      const planned_date = input ? input.value : '';
+      if (!planned_date) {
+        showToast('Please select a date first.');
+        return;
+      }
+      const res = await fetch(`/api/calendar/${calId}/reschedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planned_date })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not reschedule post.');
+        return;
+      }
+      if (data.validation_status === 'BLOCKED') {
+        showToast(`Rescheduled to ${planned_date} — BLOCKED by offer guardrail!`);
+      } else {
+        showToast(`Rescheduled to ${planned_date} (Guardrail PASSED).`);
+      }
       await loadData();
     }
 
@@ -568,34 +934,233 @@
       await loadData();
     }
 
+    let PIPELINE_TIMER = null;
+
+    function formatClock(secs) {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function setPipelineBanner(opts) {
+      const box = document.getElementById('pipelineStatus');
+      if (!box) return;
+      box.classList.remove('hidden', 'error');
+      if (opts.isError) {
+        box.classList.add('error');
+        box.innerHTML = `
+          <div class="pipeline-status-top">
+            <span><strong>Step Failed:</strong> ${escapeHtml(opts.title)}</span>
+            <button class="btn btn-soft" onclick="document.getElementById('pipelineStatus').classList.add('hidden')">Dismiss</button>
+          </div>
+          <div style="margin-top:6px;font-size:12px;">${escapeHtml(opts.sub)}</div>
+        `;
+        return;
+      }
+      const stages = ['1. Research Trends', '2. Draft DE / EN / FR', '3. Canva & Video'];
+      box.innerHTML = `
+        <div class="pipeline-status-top">
+          <span id="pipeStageText">Domino's Engine Tracker: ${escapeHtml(opts.title)}</span>
+          <span class="tracker-clock" id="pipeTimerText">${formatClock(opts.secs || 0)} | ${opts.pct}%</span>
+        </div>
+        <div class="tracker-steps">
+          ${stages.map((label, idx) => {
+            const cls = idx < opts.doneCount ? 'done' : idx === opts.activeIdx ? 'active' : '';
+            return `<div class="tracker-step ${cls}">${label}</div>`;
+          }).join('')}
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="pipeFill" style="width:${opts.pct}%"></div></div>
+        <div class="tracker-sub" id="pipeSubText">${escapeHtml(opts.sub || '')}</div>
+      `;
+    }
+
+    async function runSingleStep(stepKey) {
+      const res = await fetch(`/api/pipeline/trigger/${stepKey}`, { method: 'POST' });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `n8n returned HTTP ${res.status}` }));
+        throw new Error(err.detail || `Step '${stepKey}' failed.`);
+      }
+      return res.json();
+    }
+
     async function triggerPipeline(step, loadingMsg, btn) {
       const allBtns = document.querySelectorAll('.pipeline-btn');
       const oldText = btn ? btn.textContent : '';
       allBtns.forEach(b => { b.disabled = true; });
-      if (btn) btn.textContent = 'Working...';
-      showToast(loadingMsg);
+      if (btn) btn.textContent = 'Running...';
+
+      const stageHints = {
+        research: [
+          'Scraping Swiss competitor Instagram & TikTok accounts...',
+          'Scoring engagement vs account median baselines (>= 2.5x)...',
+          'Synthesizing 5 source-linked Domino\'s content ideas...'
+        ],
+        planning: [
+          'Validating offers, CHF prices & dates against brand guardrails...',
+          'Drafting culturally adapted German, English & French copy...',
+          'Locking drafts in Waiting for Your Approval...'
+        ],
+        production: [
+          'Building multi-layer Domino\'s posters & 3-slide carousels...',
+          'Importing editable layers into your Canva Pro account...',
+          'Recording Gemini multilingual voiceovers & burning subtitles...'
+        ]
+      };
+      const stepIdxMap = { research: 0, planning: 1, production: 2 };
+      const startMs = Date.now();
+      let stepStartMs = startMs;
+      let maxSeenPct = 10;
+      let activeKey = step === 'all' ? 'research' : step;
+      let doneCount = 0;
+      let basePct = 10;
+      let maxPct = step === 'all' ? 33 : 92;
+
+      if (PIPELINE_TIMER) clearInterval(PIPELINE_TIMER);
+      const tick = () => {
+        const secs = Math.floor((Date.now() - startMs) / 1000);
+        const stepSecs = Math.max(0, (Date.now() - stepStartMs) / 1000);
+        const hints = stageHints[activeKey] || [loadingMsg];
+        const hint = hints[Math.floor(secs / 4) % hints.length];
+        const rawPct = Math.round(basePct + (maxPct - basePct) * (1 - Math.exp(-stepSecs / 32)));
+        const smoothPct = Math.max(maxSeenPct, Math.min(maxPct, rawPct));
+        maxSeenPct = smoothPct;
+        const tEl = document.getElementById('pipeTimerText');
+        const sEl = document.getElementById('pipeSubText');
+        const fEl = document.getElementById('pipeFill');
+        if (tEl) tEl.textContent = `${formatClock(secs)} | ${smoothPct}%`;
+        if (sEl) sEl.textContent = hint;
+        if (fEl) fEl.style.width = `${smoothPct}%`;
+      };
+
       try {
-        const res = await fetch(`/api/pipeline/trigger/${step}`, { method: 'POST' });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: 'Could not run n8n workflow.' }));
-          alert(err.detail || 'Could not run n8n workflow.');
-          return;
-        }
-        if (step === 'research') {
-          await loadData();
-          switchPageByName('ideas');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          showToast('5 new content ideas ready for your review!');
-        } else {
-          ACTIVE_FILTER = 'NEEDS_REVIEW';
-          await loadData();
+        if (step === 'all') {
+          const seq = ['research', 'planning', 'production'];
+          for (let i = 0; i < seq.length; i++) {
+            activeKey = seq[i];
+            doneCount = i;
+            stepStartMs = Date.now();
+            basePct = Math.max(maxSeenPct, Math.round((i / 3) * 100) + 5);
+            maxPct = Math.round(((i + 1) / 3) * 100) - 3;
+            maxSeenPct = basePct;
+            setPipelineBanner({
+              title: `Step ${i + 1} of 3`,
+              activeIdx: i,
+              doneCount,
+              pct: basePct,
+              secs: Math.floor((Date.now() - startMs) / 1000),
+              sub: stageHints[activeKey][0]
+            });
+            if (!PIPELINE_TIMER) PIPELINE_TIMER = setInterval(tick, 1000);
+            await runSingleStep(activeKey);
+            await loadData(activeKey === 'production');
+          }
+          ACTIVE_FILTER = 'ALL';
+          await loadData(true);
           switchPageByName('review');
-          document.getElementById('filterBar').scrollIntoView({ behavior: 'smooth' });
-          showToast(step === 'planning' ? 'Draft posts ready below!' : 'Images & videos ready for review!');
+          setPipelineBanner({
+            title: 'Order Up! All 3 steps complete',
+            activeIdx: -1,
+            doneCount: 3,
+            pct: 100,
+            secs: Math.floor((Date.now() - startMs) / 1000),
+            sub: 'All Canva designs, videos, and multilingual drafts are ready below.'
+          });
+          setTimeout(() => document.getElementById('pipelineStatus')?.classList.add('hidden'), 6500);
+          showToast('Full pipeline complete! Review all 5 posts below.');
+        } else {
+          const idx = stepIdxMap[step] ?? 0;
+          doneCount = idx;
+          stepStartMs = Date.now();
+          basePct = 15;
+          maxSeenPct = 15;
+          setPipelineBanner({
+            title: stageHints[step][0],
+            activeIdx: idx,
+            doneCount,
+            pct: 15,
+            secs: 0,
+            sub: stageHints[step][0]
+          });
+          PIPELINE_TIMER = setInterval(tick, 1000);
+          await runSingleStep(step);
+          const totalSecs = Math.floor((Date.now() - startMs) / 1000);
+          if (step === 'research') {
+            await loadData(false);
+            switchPageByName('ideas');
+            setPipelineBanner({
+              title: 'Ready!',
+              activeIdx: -1,
+              doneCount: 1,
+              pct: 100,
+              secs: totalSecs,
+              sub: '5 source-linked content ideas ready for review below.'
+            });
+            setTimeout(() => document.getElementById('pipelineStatus')?.classList.add('hidden'), 4500);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`5 new content ideas ready (${totalSecs}s)!`);
+          } else {
+            ACTIVE_FILTER = step === 'planning' ? 'NEEDS_REVIEW' : 'ALL';
+            await loadData(step === 'production');
+            switchPageByName('review');
+            setPipelineBanner({
+              title: 'Ready!',
+              activeIdx: -1,
+              doneCount: idx + 1,
+              pct: 100,
+              secs: totalSecs,
+              sub: step === 'planning' ? 'Multilingual drafts ready for review.' : 'Canva designs & captioned videos ready below.'
+            });
+            setTimeout(() => document.getElementById('pipelineStatus')?.classList.add('hidden'), 5500);
+            showToast(step === 'planning' ? `Draft posts ready (${totalSecs}s)!` : `Canva & video previews ready (${totalSecs}s)!`);
+          }
         }
+      } catch (err) {
+        setPipelineBanner({
+          isError: true,
+          title: err.message || 'Could not complete workflow.',
+          sub: 'Ensure all 3 n8n workflows are Active at http://localhost:5678 and try again.'
+        });
       } finally {
+        if (PIPELINE_TIMER) {
+          clearInterval(PIPELINE_TIMER);
+          PIPELINE_TIMER = null;
+        }
         allBtns.forEach(b => { b.disabled = false; });
         if (btn) btn.textContent = oldText;
+      }
+    }
+
+    async function uploadEmployeeVideo(btn) {
+      const input = document.getElementById('employeeVideoFile');
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) {
+        showToast('Please choose a video file (.mp4 or .mov) first.');
+        return;
+      }
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Uploading & Transcribing...';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('reprocess', 'true');
+        const targetCal = document.getElementById('employeeTargetCal')?.value;
+        if (targetCal) fd.append('calendar_id', targetCal);
+        const res = await fetch('/api/production/upload-employee-video', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Video upload failed.');
+          return;
+        }
+        const sc = data.stream_c || {};
+        const segs = sc.whisper_segments_count || 0;
+        const lang = sc.detected_speech_language ? ` (${sc.detected_speech_language.toUpperCase()})` : '';
+        showToast(`Uploaded! Stream C processed ${sc.processed_count || 0} videos (${segs} Whisper subtitle lines${lang}).`);
+        input.value = '';
+        await loadData(true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
       }
     }
 
@@ -618,13 +1183,72 @@
       return { latest: map, all };
     }
 
+    let MODAL_SLIDES = [];
+    let MODAL_IDX = 0;
+
+    function openPreviewModal(calId, lang) {
+      const cal = (STATE.calendar || []).find(c => c.id === calId);
+      const { latest } = latestVersionsByCalendar(calId);
+      const v = latest[lang];
+      if (!v || !v.preview_media_url || v.preview_media_url.endsWith('.mp4')) return;
+      const p = v.editable_payload_json || {};
+      const slides = (Array.isArray(p.carousel_slides) && p.carousel_slides.length) ? p.carousel_slides : [v.preview_media_url];
+      MODAL_SLIDES = slides.map(u => `${u}?t=${RENDER_NONCE}`);
+      MODAL_IDX = 0;
+      document.getElementById('modalTitle').textContent = `${cal ? cal.campaign_name : 'Post'} (${LANG_NAMES[lang] || lang.toUpperCase()})`;
+      updatePreviewModal();
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function openSingleMediaModal(url, title) {
+      MODAL_SLIDES = [`${url}?t=${RENDER_NONCE}`];
+      MODAL_IDX = 0;
+      document.getElementById('modalTitle').textContent = title || 'Media Preview';
+      updatePreviewModal();
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function updatePreviewModal() {
+      if (!MODAL_SLIDES.length) return;
+      document.getElementById('modalImg').src = MODAL_SLIDES[MODAL_IDX];
+      const nav = document.getElementById('modalNav');
+      if (MODAL_SLIDES.length > 1) {
+        nav.classList.remove('hidden');
+        document.getElementById('modalCounter').textContent = `Slide ${MODAL_IDX + 1} of ${MODAL_SLIDES.length}`;
+      } else {
+        nav.classList.add('hidden');
+      }
+    }
+
+    function stepPreviewModal(delta) {
+      if (!MODAL_SLIDES.length) return;
+      MODAL_IDX = (MODAL_IDX + delta + MODAL_SLIDES.length) % MODAL_SLIDES.length;
+      updatePreviewModal();
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', e => {
+      const open = !document.getElementById('previewModal').classList.contains('hidden');
+      if (e.key === 'Escape') closePreviewModal();
+      if (open && e.key === 'ArrowRight' && MODAL_SLIDES.length > 1) stepPreviewModal(1);
+      if (open && e.key === 'ArrowLeft' && MODAL_SLIDES.length > 1) stepPreviewModal(-1);
+    });
+
+    function isPostApproved(vals) {
+      return vals.some(v => v.status === 'APPROVED') && !vals.some(v => v.status === 'REJECTED');
+    }
+
     function matchesFilter(cal, latestMap) {
       const vals = Object.values(latestMap);
       if (ACTIVE_FILTER === 'ALL') return true;
       if (ACTIVE_FILTER === 'BLOCKED') return cal.validation_status === 'BLOCKED';
-      if (ACTIVE_FILTER === 'NEEDS_REVIEW') return vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL');
+      if (ACTIVE_FILTER === 'NEEDS_REVIEW') return vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL') && !vals.some(v => v.status === 'REJECTED');
       if (ACTIVE_FILTER === 'CHANGES') return vals.some(v => v.status === 'REVISION_REQUESTED');
-      if (ACTIVE_FILTER === 'APPROVED') return vals.length > 0 && vals.every(v => v.status === 'APPROVED');
+      if (ACTIVE_FILTER === 'APPROVED') return isPostApproved(vals);
+      if (ACTIVE_FILTER === 'REJECTED') return vals.some(v => v.status === 'REJECTED');
       return true;
     }
 
@@ -650,34 +1274,58 @@
       }
       return `
         <ul class="details-list">
-          <li><strong>Filming Hook:</strong> ${p.hook || '-'}</li>
-          <li><strong>Props Needed:</strong> ${(p.props || []).join(', ')}</li>
-          <li><strong>Shot List:</strong> ${(p.shot_list || []).join(' -> ')}</li>
+          <li><strong>Filming Hook:</strong> ${escapeHtml(p.hook || '-')}</li>
+          <li><strong>Props Needed:</strong> ${escapeHtml((p.props || []).join(', '))}</li>
+          <li><strong>Shot List:</strong> ${escapeHtml((p.shot_list || []).join(' -> '))}</li>
+          ${p.whisper_transcript ? `<li><strong>Whisper Speech Transcript (${escapeHtml(p.whisper_language || '')}):</strong> ${escapeHtml(p.whisper_transcript)}</li>` : ''}
         </ul>`;
     }
 
     function renderReviewPage() {
       const cals = STATE.calendar;
-      const counts = { NEEDS_REVIEW: 0, APPROVED: 0, CHANGES: 0, BLOCKED: 0, ALL: cals.length };
+      const empSelect = document.getElementById('employeeTargetCal');
+      if (empSelect) {
+        const prev = empSelect.value;
+        const empCals = cals.filter(c => c.production_stream === 'employee_video' && c.validation_status === 'PASSED');
+        empSelect.innerHTML = `<option value="">All Store Team Posts</option>` +
+          empCals.map(c => `<option value="${c.id}">${escapeHtml(c.campaign_name)}</option>`).join('');
+        if (prev) empSelect.value = prev;
+      }
+      const counts = { NEEDS_REVIEW: 0, APPROVED: 0, CHANGES: 0, REJECTED: 0, BLOCKED: 0, ALL: cals.length };
       cals.forEach(c => {
         const { latest } = latestVersionsByCalendar(c.id);
         const vals = Object.values(latest);
         if (c.validation_status === 'BLOCKED') counts.BLOCKED++;
-        if (vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL')) counts.NEEDS_REVIEW++;
+        if (vals.some(v => v.status === 'PENDING_HUMAN_APPROVAL') && !vals.some(v => v.status === 'REJECTED')) counts.NEEDS_REVIEW++;
         if (vals.some(v => v.status === 'REVISION_REQUESTED')) counts.CHANGES++;
-        if (vals.length && vals.every(v => v.status === 'APPROVED')) counts.APPROVED++;
+        if (isPostApproved(vals)) counts.APPROVED++;
+        if (vals.some(v => v.status === 'REJECTED')) counts.REJECTED++;
       });
 
       const filters = [
         ['NEEDS_REVIEW', `Needs Review (${counts.NEEDS_REVIEW})`],
         ['CHANGES', `Changes Requested (${counts.CHANGES})`],
         ['APPROVED', `Approved (${counts.APPROVED})`],
+        ['REJECTED', `Rejected (${counts.REJECTED})`],
         ['BLOCKED', `Blocked Offers (${counts.BLOCKED})`],
         ['ALL', `All Posts (${counts.ALL})`]
       ];
       document.getElementById('filterBar').innerHTML = filters.map(([key, label]) => `
         <button class="filter-pill ${ACTIVE_FILTER === key ? 'active' : ''}" onclick="setFilter('${key}')">${label}</button>
       `).join('');
+
+      const langFilters = [
+        ['ALL', 'All Languages (DE/EN/FR)'],
+        ['de', 'German (DE)'],
+        ['en', 'English (EN)'],
+        ['fr', 'French (FR)']
+      ];
+      const langBarEl = document.getElementById('langFilterBar');
+      if (langBarEl) {
+        langBarEl.innerHTML = langFilters.map(([code, label]) => `
+          <button class="filter-pill ${ACTIVE_LANG_FILTER === code ? 'active' : ''}" style="font-size:12px;padding:5px 12px;" onclick="setLangFilter('${code}')">${label}</button>
+        `).join('');
+      }
 
       const visible = cals.filter(c => matchesFilter(c, latestVersionsByCalendar(c.id).latest));
       const feed = document.getElementById('reviewFeed');
@@ -692,10 +1340,14 @@
       feed.innerHTML = visible.map(cal => {
         const { latest, all } = latestVersionsByCalendar(cal.id);
         const langs = ['de', 'en', 'fr'].filter(l => latest[l]);
-        const activeLang = (SELECTED_LANG[cal.id] && latest[SELECTED_LANG[cal.id]]) ? SELECTED_LANG[cal.id] : (langs[0] || 'en');
+        const preferred = (ACTIVE_LANG_FILTER !== 'ALL' && latest[ACTIVE_LANG_FILTER]) ? ACTIVE_LANG_FILTER : SELECTED_LANG[cal.id];
+        const activeLang = (preferred && latest[preferred]) ? preferred : (langs[0] || 'en');
         const v = latest[activeLang];
         const streamLabel = STREAM_LABELS[cal.production_stream] || cal.production_stream;
         const errors = cal.validation_errors || [];
+        const srcBadge = cal.source_outlier_ratio
+          ? `Source: ${cal.source_handle ? '@' + cal.source_handle + ' ' : ''}(${Number(cal.source_outlier_ratio).toFixed(1)}x)`
+          : '';
 
         if (cal.validation_status === 'BLOCKED') {
           return `
@@ -721,15 +1373,25 @@
 
         const drawer = OPEN_DRAWER[v.id];
         const historyCount = all.filter(x => x.language === activeLang).length;
+        const approvedLangs = Object.values(latest).filter(x => x.status === 'APPROVED').length;
+        const hasRejected = Object.values(latest).some(x => x.status === 'REJECTED');
+        const p = v.editable_payload_json || {};
+        const carouselSlides = Array.isArray(p.carousel_slides) ? p.carousel_slides : [];
+        const aspectTag = p.aspect_ratio ? ` (${p.aspect_ratio})` : '';
+        const hasImagePreview = Boolean(v.preview_media_url && !v.preview_media_url.endsWith('.mp4'));
+        const hasCanvaUrl = Boolean(v.editable_source_ref && v.editable_source_ref.startsWith('https://www.canva.com/'));
 
         return `
           <div class="post-card">
             <div class="post-top">
               <div>
                 <h3 class="post-title">${cal.campaign_name}</h3>
-                <div class="post-meta">${cal.platform.toUpperCase()} | ${streamLabel} | Planned for ${cal.planned_date}</div>
+                <div class="post-meta">${cal.platform.toUpperCase()} | ${streamLabel}${aspectTag} | Planned: ${cal.planned_date}${srcBadge ? ` | ${escapeHtml(srcBadge)}` : ''} | Updated: ${formatTs(v.created_at)}</div>
               </div>
-              <span class="badge badge-PASSED">Offer & Price Verified</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <span class="badge ${approvedLangs === langs.length ? 'badge-APPROVED' : 'badge-PENDING_HUMAN_APPROVAL'}">${approvedLangs}/${langs.length} Approved</span>
+                <span class="badge badge-PASSED">Offer & Price Verified</span>
+              </div>
             </div>
 
             <div class="lang-bar">
@@ -748,8 +1410,8 @@
               <div class="media-frame">
                 ${v.preview_media_url ? (
                   v.preview_media_url.endsWith('.mp4')
-                    ? `<video controls src="${v.preview_media_url}"></video>`
-                    : `<img src="${v.preview_media_url}" alt="Post preview" />`
+                    ? `<video controls src="${v.preview_media_url}?t=${RENDER_NONCE}"></video>`
+                    : `<img style="cursor:zoom-in;" title="Click to zoom" onclick="openPreviewModal(${cal.id}, '${activeLang}')" src="${v.preview_media_url}?t=${RENDER_NONCE}" alt="Post preview" />`
                 ) : `<div class="media-empty">Visual preview not generated yet.<br/>(Text & brief are ready on the right.)</div>`}
               </div>
 
@@ -767,11 +1429,35 @@
                   <summary>View Design / Filming Details</summary>
                   ${renderEditableDetails(v)}
                 </details>
+                ${historyCount > 1 ? `
+                  <details>
+                    <summary>View Previous Versions (${historyCount - 1} older)</summary>
+                    <ul class="details-list">
+                      ${all.filter(x => x.language === activeLang && x.id !== v.id).map(ov => `
+                        <li>
+                          <strong>v${ov.version_number} (${ov.status}):</strong> ${escapeHtml(ov.caption.slice(0, 110))}${ov.caption.length > 110 ? '...' : ''}
+                          ${ov.preview_media_url ? ` · <a href="${ov.preview_media_url}" target="_blank" rel="noopener">Open v${ov.version_number} Media</a>` : ''}
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </details>
+                ` : ''}
+                ${(hasImagePreview || hasCanvaUrl) ? `
+                  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                    ${hasImagePreview ? `<button class="btn btn-soft" onclick="openPreviewModal(${cal.id}, '${activeLang}')">${carouselSlides.length > 1 ? `Preview Carousel (${carouselSlides.length} Slides)` : 'Preview Design'}</button>` : ''}
+                    ${hasCanvaUrl ? `<a class="btn btn-blue" style="display:inline-block;text-decoration:none;" href="${v.editable_source_ref}" target="_blank" rel="noopener">Edit in Canva &rarr;</a>` : ''}
+                  </div>
+                ` : ''}
 
                 <div class="action-row">
-                  <button class="btn btn-approve" onclick="submitReview(${v.id}, 'APPROVED')">Approve</button>
+                  ${v.status !== 'APPROVED' ? `<button class="btn btn-approve" onclick="submitReview(${v.id}, 'APPROVED')">Approve (${activeLang.toUpperCase()})</button>` : ''}
+                  ${(approvedLangs < langs.length && !hasRejected) ? `<button class="btn btn-soft" onclick="approveAllLanguages(${cal.id})">Approve All 3 Languages</button>` : ''}
+                  ${v.status === 'APPROVED' ? `<button class="btn btn-soft" onclick="undoVersionReview(${v.id})">Undo Approval (${activeLang.toUpperCase()})</button>` : ''}
+                  ${(approvedLangs > 1 || (approvedLangs > 0 && v.status !== 'APPROVED')) ? `<button class="btn btn-soft" onclick="undoPostReview(${cal.id})">Undo All Approvals</button>` : ''}
+                  ${hasRejected ? `<button class="btn btn-blue" onclick="undoPostReview(${cal.id})">Undo Reject (Restore to Needs Review)</button>` : ''}
+                  ${v.status === 'REVISION_REQUESTED' ? `<button class="btn btn-soft" onclick="undoVersionReview(${v.id})">Undo Change Request</button>` : ''}
                   <button class="btn btn-revise" onclick="toggleDrawer(${v.id}, 'revise')">Request Changes</button>
-                  <button class="btn btn-reject" onclick="submitReview(${v.id}, 'REJECTED')">Reject</button>
+                  ${!hasRejected ? `<button class="btn btn-reject" onclick="rejectPost(${cal.id})">Reject Post</button>` : ''}
                   ${v.status === 'REVISION_REQUESTED' ? `<button class="btn btn-blue" onclick="toggleDrawer(${v.id}, 'newver')">Enter Updated Caption (v${v.version_number + 1})</button>` : ''}
                 </div>
 
@@ -784,9 +1470,11 @@
 
                 ${drawer === 'newver' ? `
                   <div class="inline-drawer">
-                    <div class="post-meta" style="margin-bottom:6px;">Saving a new version marks v${v.version_number} as old and requires fresh approval.</div>
-                    <textarea id="newcap-${v.id}" rows="3">${v.caption}</textarea>
-                    <button class="btn btn-blue" onclick="submitNewRevision(${v.id})">Save v${v.version_number + 1} for Re-Approval</button>
+                    <div class="post-meta" style="margin-bottom:6px;">Saving v${v.version_number + 1} marks v${v.version_number} as old, <strong>re-renders the preview image/video</strong>, and requires fresh approval.</div>
+                    <input id="newhook-${v.id}" type="text" value="${escapeHtml((v.on_screen_text && v.on_screen_text[0]) || '')}" placeholder="Headline / On-Screen Hook (optional)" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;margin-bottom:8px;" />
+                    <textarea id="newcap-${v.id}" rows="3" placeholder="Updated caption">${escapeHtml(v.caption)}</textarea>
+                    ${v.voiceover_script ? `<textarea id="newvo-${v.id}" rows="2" placeholder="Updated voiceover script (optional)">${escapeHtml(v.voiceover_script)}</textarea>` : ''}
+                    <button class="btn btn-blue" onclick="submitNewRevision(${v.id})">Save v${v.version_number + 1} &amp; Re-Render Media</button>
                   </div>
                 ` : ''}
               </div>
@@ -823,19 +1511,87 @@
         })
       });
       OPEN_IDEA_DRAWER[ideaId] = false;
-      showToast(action === 'APPROVED' ? 'Content idea approved!' : action === 'CHANGES_REQUESTED' ? 'Change request saved.' : 'Content idea rejected.');
+      showToast(
+        action === 'APPROVED'
+          ? 'Content idea approved!'
+          : action === 'CHANGES_REQUESTED'
+            ? 'Change request saved.'
+            : action === 'PENDING_REVIEW'
+              ? 'Idea restored to Pending Review.'
+              : 'Content idea rejected.'
+      );
       await loadData();
+    }
+
+    async function importResearchCsv(btn) {
+      const input = document.getElementById('researchCsvFile');
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) {
+        showToast('Please select a .csv file first (or download the sample template).');
+        return;
+      }
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Importing & Scoring...';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('regenerate_ideas', 'true');
+        const res = await fetch('/api/research/import-posts-csv', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'CSV import failed.');
+          return;
+        }
+        showToast(`Imported ${data.imported || 0} posts (${data.outliers_flagged || 0} flagged >= 2.5x)!`);
+        input.value = '';
+        await loadData();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     }
 
     function renderIdeasPage() {
       const recs = STATE.recommendations || [];
+      const breakdown = STATE.platform_breakdown || [];
+      const lastRuns = STATE.last_runs || {};
+      const outlierCount = breakdown.reduce((s, b) => s + Number(b.outliers_count || 0), 0) || (STATE.posts || []).filter(p => p.is_outlier).length;
+      const breakdownPills = breakdown.map(b =>
+        `<span class="badge badge-PASSED" style="margin-right:6px;">${b.platform.toUpperCase()}: ${b.accounts_count} accts · ${b.posts_count} posts · ${b.outliers_count} outliers</span>`
+      ).join('');
       document.getElementById('page-ideas').innerHTML = `
         <div class="guide-bar">
-          <div><strong>Step 1 before production:</strong> Review each idea below (inspired by 2.5x+ top posts) and click <strong>Approve Idea</strong>, <strong>Request Changes</strong>, or <strong>Reject</strong>.</div>
+          <div><strong>Step 1 before production:</strong> Review each idea below (inspired by balanced IG &amp; TikTok 2.5x+ outlier posts) and click <strong>Approve Idea</strong>, <strong>Request Changes</strong>, or <strong>Reject</strong>.</div>
           <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('planning', 'Drafting DE/EN/FR posts...', this)">Next: Draft Posts from Ideas &rarr;</button>
+        </div>
+        <div class="post-card" style="padding:14px 18px;margin-bottom:14px;border-top-color:var(--blue);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong>Scraped Platforms Breakdown:</strong>
+              <span class="post-meta" style="margin-left:6px;">Last checked: ${formatTs(lastRuns.research_last_run)}</span>
+            </div>
+            <div>${breakdownPills || '<span class="post-meta">No platform metrics yet.</span>'}</div>
+          </div>
+        </div>
+        <div class="post-card" style="padding:14px 18px;margin-bottom:18px;border-top-color:var(--green);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong>Free Research Import (No Apify Needed):</strong>
+              <span class="post-meta">Workflow 1 scrapes TikTok free via yt-dlp, or upload your own IG/TikTok CSV (${outlierCount} outliers flagged &ge; 2.5x).</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <a class="btn btn-soft" style="text-decoration:none;" href="/api/research/sample-csv">Download Sample CSV</a>
+              <input id="researchCsvFile" type="file" accept=".csv,text/csv" style="font-size:13px;" />
+              <button class="btn btn-soft" onclick="importResearchCsv(this)">Import CSV &amp; Refresh Ideas</button>
+            </div>
+          </div>
         </div>
         ${recs.map((r, i) => {
           const st = r.review_status || 'PENDING_REVIEW';
+          const outlierLabel = r.source_outlier_ratio
+            ? `${r.source_handle ? '@' + r.source_handle + ' · ' : ''}${Number(r.source_outlier_ratio).toFixed(1)}x outlier`
+            : '';
           return `
             <div class="post-card ${st === 'REJECTED' ? 'blocked-card' : ''}">
               <div class="post-top">
@@ -844,6 +1600,7 @@
                   <div class="post-meta">${r.intended_platform.toUpperCase()} | ${r.production_stream.replace('_', ' ')} | Primary language: ${LANG_NAMES[r.target_language] || r.target_language}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${outlierLabel ? `<span class="badge badge-PASSED">${escapeHtml(outlierLabel)}</span>` : ''}
                   <span class="badge badge-${st}">${STATUS_LABELS[st] || st}</span>
                   <a class="btn btn-soft" style="text-decoration:none;" href="${r.source_url}" target="_blank" rel="noopener">View Inspiration Post</a>
                 </div>
@@ -854,9 +1611,10 @@
               ${r.reviewer_feedback ? `<div class="vo-box" style="margin-top:10px;"><strong>Reviewer Note (${r.reviewer_name || 'Reviewer'}):</strong> ${r.reviewer_feedback}</div>` : ''}
 
               <div class="action-row">
-                <button class="btn btn-approve" onclick="submitIdeaReview(${r.id}, 'APPROVED')">Approve Idea</button>
+                ${st !== 'APPROVED' ? `<button class="btn btn-approve" onclick="submitIdeaReview(${r.id}, 'APPROVED')">Approve Idea</button>` : ''}
+                ${st !== 'PENDING_REVIEW' ? `<button class="btn btn-soft" onclick="submitIdeaReview(${r.id}, 'PENDING_REVIEW')">Undo Review</button>` : ''}
                 <button class="btn btn-revise" onclick="toggleIdeaDrawer(${r.id})">Request Changes</button>
-                <button class="btn btn-reject" onclick="submitIdeaReview(${r.id}, 'REJECTED')">Reject</button>
+                ${st !== 'REJECTED' ? `<button class="btn btn-reject" onclick="submitIdeaReview(${r.id}, 'REJECTED')">Reject</button>` : ''}
               </div>
 
               ${OPEN_IDEA_DRAWER[r.id] ? `
@@ -871,29 +1629,247 @@
       `;
     }
 
+    function renderCalendarPage() {
+      const cals = [...(STATE.calendar || [])].sort((a, b) => String(a.planned_date).localeCompare(String(b.planned_date)) || a.id - b.id);
+      document.getElementById('page-calendar').innerHTML = `
+        <div class="guide-bar">
+          <div><strong>Live Schedule &amp; Guardrail Re-Check:</strong> Change any planned date below and click <strong>Reschedule</strong>. Dates outside an offer's valid window are automatically blocked!</div>
+          <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/approved-pack?download=true">Export Approved Pack (JSON)</a>
+        </div>
+        <div class="post-card" style="padding:0;overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Post &amp; Platform</th>
+                <th>Linked Offer &amp; Valid Window</th>
+                <th>Guardrail</th>
+                <th>DE / EN / FR Status</th>
+                <th>Reschedule Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cals.map(c => {
+                const { latest } = latestVersionsByCalendar(c.id);
+                const vals = Object.values(latest);
+                const appCount = vals.filter(v => v.status === 'APPROVED').length;
+                const errs = (c.validation_errors || []).join(' ');
+                return `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(c.campaign_name)}</strong>
+                      <div class="post-meta">${c.platform.toUpperCase()} · ${c.format.replace('_', ' ')} · ${STREAM_LABELS[c.production_stream] || c.production_stream}</div>
+                    </td>
+                    <td>
+                      <strong>${escapeHtml(c.product_name || '-')}</strong>
+                      <div class="post-meta">${c.product_code || ''} · CHF ${c.price_chf ?? '-'}<br/>Valid: ${c.valid_from || '?'} to ${c.valid_until || '?'}</div>
+                    </td>
+                    <td>
+                      <span class="badge badge-${c.validation_status}">${c.validation_status}</span>
+                      ${errs ? `<div class="post-meta" style="color:#b91c1c;margin-top:4px;max-width:220px;">${escapeHtml(errs)}</div>` : ''}
+                    </td>
+                    <td>
+                      <span class="badge ${appCount === vals.length && vals.length > 0 ? 'badge-APPROVED' : 'badge-PENDING_HUMAN_APPROVAL'}">${appCount}/${vals.length} Approved</span>
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <input id="cal-date-${c.id}" type="date" value="${c.planned_date}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;" />
+                        <button class="btn btn-soft" onclick="reschedulePost(${c.id})">Reschedule</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('') || '<tr><td colspan="5">No calendar items scheduled yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    let SHOW_ADD_OFFER = false;
+    let EDIT_OFFER_ID = null;
+
+    function toggleAddOfferForm() {
+      SHOW_ADD_OFFER = !SHOW_ADD_OFFER;
+      renderOffersPage();
+    }
+
+    function toggleEditOffer(id) {
+      EDIT_OFFER_ID = (EDIT_OFFER_ID === id) ? null : id;
+      renderOffersPage();
+    }
+
+    async function createOffer(e) {
+      e.preventDefault();
+      const payload = {
+        product_code: document.getElementById('new-gr-code').value.trim(),
+        product_name: document.getElementById('new-gr-name').value.trim(),
+        price_chf: document.getElementById('new-gr-price').value ? Number(document.getElementById('new-gr-price').value) : null,
+        valid_from: document.getElementById('new-gr-from').value || null,
+        valid_until: document.getElementById('new-gr-until').value || null,
+        promo_terms: document.getElementById('new-gr-terms').value.trim(),
+        disclaimer_en: document.getElementById('new-gr-den').value.trim(),
+        disclaimer_fr: document.getElementById('new-gr-dfr').value.trim(),
+        disclaimer_de: document.getElementById('new-gr-dde').value.trim(),
+        is_active: true
+      };
+      const res = await fetch('/api/guardrails', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not add offer.');
+        return;
+      }
+      SHOW_ADD_OFFER = false;
+      showToast(`Added offer ${data.guardrail.product_code}!`);
+      await loadData();
+    }
+
+    async function saveOfferEdit(id) {
+      const payload = {
+        product_name: document.getElementById(`edit-gr-name-${id}`).value.trim(),
+        price_chf: document.getElementById(`edit-gr-price-${id}`).value ? Number(document.getElementById(`edit-gr-price-${id}`).value) : null,
+        valid_from: document.getElementById(`edit-gr-from-${id}`).value || null,
+        valid_until: document.getElementById(`edit-gr-until-${id}`).value || null,
+        promo_terms: document.getElementById(`edit-gr-terms-${id}`).value.trim(),
+        disclaimer_en: document.getElementById(`edit-gr-den-${id}`).value.trim(),
+        disclaimer_fr: document.getElementById(`edit-gr-dfr-${id}`).value.trim(),
+        disclaimer_de: document.getElementById(`edit-gr-dde-${id}`).value.trim()
+      };
+      const res = await fetch(`/api/guardrails/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not update offer.');
+        return;
+      }
+      EDIT_OFFER_ID = null;
+      const reval = (data.revalidated_calendar || []).length;
+      showToast(`Offer updated!${reval ? ` Re-validated ${reval} linked post(s).` : ''}`);
+      await loadData();
+    }
+
+    async function toggleOfferActive(id, nextActive) {
+      const res = await fetch(`/api/guardrails/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: nextActive })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not update offer status.');
+        return;
+      }
+      showToast(nextActive ? 'Offer reactivated & calendar re-checked.' : 'Offer deactivated — linked posts paused.');
+      await loadData();
+    }
+
+    async function removeOffer(id, code) {
+      if (!confirm(`Remove or archive offer ${code}? If linked to existing posts, it will be safely deactivated instead of deleted.`)) return;
+      const res = await fetch(`/api/guardrails/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not remove offer.');
+        return;
+      }
+      showToast(data.mode === 'archived'
+        ? `${code} is used by ${data.referenced_posts} post(s), so it was archived (is_active=FALSE) & posts blocked.`
+        : `${code} removed cleanly.`);
+      await loadData();
+    }
+
     function renderOffersPage() {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const nextMonthIso = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       document.getElementById('page-offers').innerHTML = `
         <div class="guide-bar">
-          <div><strong>Safety rule:</strong> AI can only use prices, dates, and legal disclaimers listed here. Expired or incomplete offers are automatically blocked.</div>
+          <div><strong>Safety rule:</strong> AI can only use prices, dates, and legal disclaimers listed here. Updating or deactivating an offer automatically re-checks linked posts.</div>
+          <button class="btn btn-blue" onclick="toggleAddOfferForm()">${SHOW_ADD_OFFER ? 'Close Form' : '+ Add New Product / Offer'}</button>
         </div>
-        <div class="post-card" style="padding:0;overflow:hidden;">
+
+        ${SHOW_ADD_OFFER ? `
+          <form class="post-card" onsubmit="createOffer(event)" style="border-top-color:var(--green);">
+            <h3 class="post-title" style="margin-bottom:12px;">Add Approved Domino's Product / Offer</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:10px;">
+              <div><label class="post-meta">Product Code *</label><input id="new-gr-code" required placeholder="e.g. CH_TRUFFLE_2026" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" /></div>
+              <div><label class="post-meta">Product / Offer Name *</label><input id="new-gr-name" required placeholder="e.g. Swiss Truffle Pizza" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" /></div>
+              <div><label class="post-meta">Price (CHF) *</label><input id="new-gr-price" type="number" step="0.05" min="0.5" required placeholder="26.90" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" /></div>
+              <div><label class="post-meta">Valid From *</label><input id="new-gr-from" type="date" required value="${todayIso}" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" /></div>
+              <div><label class="post-meta">Valid Until *</label><input id="new-gr-until" type="date" required value="${nextMonthIso}" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" /></div>
+            </div>
+            <label class="post-meta">Promo Terms *</label>
+            <input id="new-gr-terms" required placeholder="e.g. Valid online and via app at participating Swiss stores." style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px;" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px;">
+              <div><label class="post-meta">English Disclaimer *</label><textarea id="new-gr-den" rows="2" required placeholder="Valid at participating Domino's Switzerland stores."></textarea></div>
+              <div><label class="post-meta">French Disclaimer *</label><textarea id="new-gr-dfr" rows="2" required placeholder="Valable dans les magasins Domino's Suisse participants."></textarea></div>
+              <div><label class="post-meta">German Disclaimer *</label><textarea id="new-gr-dde" rows="2" required placeholder="Gültig in teilnehmenden Domino's Schweiz Filialen."></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="submit" class="btn btn-approve">Save Approved Offer</button>
+              <button type="button" class="btn btn-soft" onclick="toggleAddOfferForm()">Cancel</button>
+            </div>
+          </form>
+        ` : ''}
+
+        <div class="post-card" style="padding:0;overflow:auto;">
           <table>
-            <thead><tr><th>Offer Name</th><th>Price</th><th>Valid Dates</th><th>Terms & Disclaimers (EN / FR / DE)</th></tr></thead>
+            <thead><tr><th>Offer Name &amp; Status</th><th>Price</th><th>Valid Dates</th><th>Terms &amp; Disclaimers (EN / FR / DE)</th><th>Actions</th></tr></thead>
             <tbody>
               ${STATE.guardrails.map(g => `
                 <tr>
-                  <td><strong>${g.product_name}</strong><div class="post-meta">${g.product_code}</div></td>
-                  <td><strong>CHF ${g.price_chf ?? 'Missing'}</strong></td>
-                  <td>${g.valid_from} to ${g.valid_until}</td>
                   <td>
-                    <div>${g.promo_terms || '<em>Missing terms</em>'}</div>
+                    <strong>${escapeHtml(g.product_name)}</strong>
+                    <div class="post-meta">${escapeHtml(g.product_code)}</div>
+                    <div style="margin-top:4px;">
+                      <span class="badge ${g.is_active ? 'badge-PASSED' : 'badge-BLOCKED'}">${g.is_active ? 'Active' : 'Inactive'}</span>
+                    </div>
+                  </td>
+                  <td><strong>CHF ${g.price_chf ?? 'Missing'}</strong></td>
+                  <td>${g.valid_from || '?'} to ${g.valid_until || '?'}</td>
+                  <td>
+                    <div>${g.promo_terms ? escapeHtml(g.promo_terms) : '<em>Missing terms</em>'}</div>
                     <div class="post-meta" style="margin-top:6px;">
-                      EN: ${g.disclaimer_en || '<span style="color:#dc2626;">Missing</span>'}<br/>
-                      FR: ${g.disclaimer_fr || '<span style="color:#dc2626;">Missing</span>'}<br/>
-                      DE: ${g.disclaimer_de || '<span style="color:#dc2626;">Missing</span>'}
+                      EN: ${g.disclaimer_en ? escapeHtml(g.disclaimer_en) : '<span style="color:#dc2626;">Missing</span>'}<br/>
+                      FR: ${g.disclaimer_fr ? escapeHtml(g.disclaimer_fr) : '<span style="color:#dc2626;">Missing</span>'}<br/>
+                      DE: ${g.disclaimer_de ? escapeHtml(g.disclaimer_de) : '<span style="color:#dc2626;">Missing</span>'}
+                    </div>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <button class="btn btn-soft" onclick="toggleEditOffer(${g.id})">${EDIT_OFFER_ID === g.id ? 'Close Edit' : 'Edit'}</button>
+                      <button class="btn btn-soft" onclick="toggleOfferActive(${g.id}, ${!g.is_active})">${g.is_active ? 'Deactivate' : 'Reactivate'}</button>
+                      <button class="btn btn-reject" style="padding:6px 10px;font-size:12px;" onclick="removeOffer(${g.id}, '${escapeHtml(g.product_code)}')">Remove</button>
                     </div>
                   </td>
                 </tr>
+                ${EDIT_OFFER_ID === g.id ? `
+                  <tr>
+                    <td colspan="5" style="background:#f8fafc;">
+                      <div style="padding:10px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px;">
+                          <div><label class="post-meta">Offer Name</label><input id="edit-gr-name-${g.id}" value="${escapeHtml(g.product_name || '')}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
+                          <div><label class="post-meta">Price (CHF)</label><input id="edit-gr-price-${g.id}" type="number" step="0.05" value="${g.price_chf ?? ''}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
+                          <div><label class="post-meta">Valid From</label><input id="edit-gr-from-${g.id}" type="date" value="${g.valid_from || ''}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
+                          <div><label class="post-meta">Valid Until</label><input id="edit-gr-until-${g.id}" type="date" value="${g.valid_until || ''}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
+                        </div>
+                        <label class="post-meta">Promo Terms</label>
+                        <input id="edit-gr-terms-${g.id}" value="${escapeHtml(g.promo_terms || '')}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;" />
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px;">
+                          <div><label class="post-meta">EN Disclaimer</label><textarea id="edit-gr-den-${g.id}" rows="2">${escapeHtml(g.disclaimer_en || '')}</textarea></div>
+                          <div><label class="post-meta">FR Disclaimer</label><textarea id="edit-gr-dfr-${g.id}" rows="2">${escapeHtml(g.disclaimer_fr || '')}</textarea></div>
+                          <div><label class="post-meta">DE Disclaimer</label><textarea id="edit-gr-dde-${g.id}" rows="2">${escapeHtml(g.disclaimer_de || '')}</textarea></div>
+                        </div>
+                        <div class="post-meta" style="margin-bottom:8px;">Note: Changing price, name, terms, or disclaimers automatically resets linked approved posts to <strong>Waiting for Approval</strong> so new prices are reviewed.</div>
+                        <button class="btn btn-blue" onclick="saveOfferEdit(${g.id})">Save Changes &amp; Re-Check Calendar</button>
+                      </div>
+                    </td>
+                  </tr>
+                ` : ''}
               `).join('')}
             </tbody>
           </table>
@@ -903,8 +1879,44 @@
 
     function renderSummaryPage() {
       const acc = STATE.acceptance || { all_passed: false, checks: [], media_files: [] };
+      const canva = STATE.canva || { connected: false, brand_templates: [] };
       const totalCost = STATE.costs.reduce((s, c) => s + Number(c.estimated_cost_usd || 0), 0).toFixed(4);
+      const canvaErr = STATE.canvaError || '';
+      const lastRuns = STATE.last_runs || {};
+      const auditLogs = STATE.audit_logs || [];
       document.getElementById('page-summary').innerHTML = `
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Pipeline Run Status &amp; Handover Export</h3>
+              <div class="post-meta">
+                Research: <strong>${formatTs(lastRuns.research_last_run)}</strong> &nbsp;|&nbsp;
+                Drafting: <strong>${formatTs(lastRuns.planning_last_run)}</strong> &nbsp;|&nbsp;
+                Media: <strong>${formatTs(lastRuns.production_last_run)}</strong>
+              </div>
+            </div>
+            <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/approved-pack?download=true">Export Approved Pack (JSON)</a>
+          </div>
+        </div>
+
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Canva Pro Integration</h3>
+              <div class="post-meta">${canva.connected ? `Connected (Multi-layer PPTX Import enabled${canva.has_asset_write ? ' + Asset upload' : ''}) | Brand Templates: ${canva.brand_templates.length}` : 'Connect your Canva Pro account so Stream A creates real editable Canva designs.'}</div>
+            </div>
+            ${canva.connected
+              ? '<span class="badge badge-PASSED">Connected</span>'
+              : '<a class="btn btn-blue" style="text-decoration:none;" href="/api/canva/login">Connect Canva Pro &rarr;</a>'}
+          </div>
+          ${(canva.connected && !canva.has_asset_write) ? `
+            <div class="post-meta" style="margin-top:10px;">
+              Multi-layer editable <code>.pptx</code> import into Canva Pro is active. If you also want raw PNG asset uploads enabled, <a href="/api/canva/login?assets=1">reconnect with <code>asset:write</code> scope</a>.
+            </div>
+          ` : ''}
+          ${canvaErr ? `<div class="blocked-alert" style="margin-top:12px;"><strong>Canva OAuth Error:</strong> ${escapeHtml(canvaErr)}</div>` : ''}
+        </div>
+
         <div class="post-card">
           <div class="post-top">
             <div>
@@ -930,25 +1942,153 @@
         <div class="post-card">
           <div class="post-top">
             <div>
-              <h3 class="post-title">Trial API Usage & Cost Report</h3>
+              <h3 class="post-title">Approval &amp; Revision Audit Log</h3>
+              <div class="post-meta">Every Approve, Change Request, Reject, and Undo action logged in PostgreSQL</div>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Date / Time</th><th>Post</th><th>Lang / Ver</th><th>Action</th><th>Reviewer</th><th>Feedback</th></tr></thead>
+            <tbody>
+              ${auditLogs.map(al => `
+                <tr>
+                  <td>${formatTs(al.created_at)}</td>
+                  <td>${escapeHtml(al.campaign_name || ('Post #' + al.calendar_id))}</td>
+                  <td>${String(al.language || '').toUpperCase()} v${al.version_number || 1}</td>
+                  <td><span class="badge badge-${al.action === 'UNDO_TO_PENDING' ? 'PENDING_HUMAN_APPROVAL' : al.action}">${al.action}</span></td>
+                  <td>${escapeHtml(al.reviewer_name || '-')}</td>
+                  <td>${escapeHtml(al.feedback || '-')}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6">No review actions logged yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Trial API Usage &amp; Cost Report</h3>
               <div class="post-meta">Total logged spend: <strong>$${totalCost} USD</strong></div>
             </div>
             <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/cost-report?format=csv">Download CSV Report</a>
           </div>
           <table>
-            <thead><tr><th>Tool</th><th>Action</th><th>Mode</th><th>Estimated Cost</th></tr></thead>
+            <thead><tr><th>Date / Time</th><th>Tool</th><th>Action</th><th>Model / Detail</th><th>Mode</th><th>Units</th><th>Estimated Cost</th></tr></thead>
             <tbody>
-              ${STATE.costs.map(c => `
-                <tr><td>${c.service_name}</td><td>${c.operation}</td><td>${c.is_mock ? 'Test (Mock)' : 'Live'}</td><td>$${c.estimated_cost_usd}</td></tr>
-              `).join('') || '<tr><td colspan="4">No usage logged yet.</td></tr>'}
+              ${STATE.costs.map(c => {
+                const m = c.metadata || {};
+                const detail = m.model || (Array.isArray(m.actors) ? m.actors.join(', ') : '') || (m.stream || '');
+                return `
+                  <tr>
+                    <td>${formatTs(c.created_at)}</td>
+                    <td>${escapeHtml(c.service_name)}</td>
+                    <td>${escapeHtml(c.operation)}</td>
+                    <td>${escapeHtml(detail || '-')}</td>
+                    <td>${c.is_mock ? 'Test (Mock)' : 'Live'}</td>
+                    <td>${Number(c.units_used || 0).toLocaleString()}</td>
+                    <td>$${c.estimated_cost_usd}</td>
+                  </tr>
+                `;
+              }).join('') || '<tr><td colspan="7">No usage logged yet.</td></tr>'}
             </tbody>
           </table>
         </div>
       `;
     }
 
+    let MEDIA_FILTER = 'ALL';
+
+    function setMediaFilter(f) {
+      MEDIA_FILTER = f;
+      renderMediaPage();
+    }
+
+    async function deleteArchivedMedia(filename) {
+      if (!confirm(`Delete archived file "${filename}" from disk?`)) return;
+      const res = await fetch(`/api/media/archive/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not delete file.');
+        return;
+      }
+      showToast(`Deleted ${filename}.`);
+      await loadData();
+    }
+
+    function renderMediaPage() {
+      const lib = STATE.mediaLibrary || { total_files: 0, active_count: 0, archived_count: 0, files: [] };
+      const files = lib.files || [];
+      const filtered = files.filter(f => {
+        if (MEDIA_FILTER === 'ARCHIVED') return !f.in_current_batch;
+        if (MEDIA_FILTER === 'ACTIVE') return f.in_current_batch;
+        if (MEDIA_FILTER === 'VIDEO') return f.kind === 'video';
+        if (MEDIA_FILTER === 'IMAGE') return f.kind === 'image';
+        if (MEDIA_FILTER === 'JSON') return f.kind === 'renderscript';
+        return true;
+      });
+      const pills = [
+        ['ALL', `All Files (${files.length})`],
+        ['ARCHIVED', `Previous Batches (${lib.archived_count || 0})`],
+        ['ACTIVE', `Current Batch (${lib.active_count || 0})`],
+        ['VIDEO', `Videos (${files.filter(f => f.kind === 'video').length})`],
+        ['IMAGE', `Images (${files.filter(f => f.kind === 'image').length})`],
+        ['JSON', `RenderScripts (${files.filter(f => f.kind === 'renderscript').length})`]
+      ];
+      document.getElementById('page-media').innerHTML = `
+        <div class="guide-bar">
+          <div><strong>All Generated Media:</strong> Browse, preview, download, or clean up every PNG, MP4, and RenderScript JSON ever generated — including previous batches replaced by newer runs.</div>
+          <button class="btn btn-soft" onclick="refreshNow(this)">Refresh Archive</button>
+        </div>
+        <div class="filters">
+          ${pills.map(([k, lbl]) => `<button class="filter-pill ${MEDIA_FILTER === k ? 'active' : ''}" onclick="setMediaFilter('${k}')">${lbl}</button>`).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;">
+          ${filtered.map(f => `
+            <div class="post-card" style="margin-bottom:0;padding:14px;border-top-color:${f.in_current_batch ? 'var(--green)' : 'var(--muted)'};display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+                  <span class="badge ${f.in_current_batch ? 'badge-PASSED' : 'badge-SUPERSEDED'}">${f.in_current_batch ? 'Current Batch' : 'Archived Run'}</span>
+                  <span class="post-meta">${escapeHtml(f.stream)}</span>
+                </div>
+                <div class="media-frame" style="min-height:180px;max-height:240px;margin-bottom:10px;">
+                  ${f.kind === 'video'
+                    ? `<video controls preload="none" style="max-height:240px;" src="${f.url}?t=${RENDER_NONCE}"></video>`
+                    : f.kind === 'image'
+                      ? `<img style="max-height:240px;cursor:zoom-in;" onclick="openSingleMediaModal('${f.url}', '${escapeHtml(f.filename)}')" src="${f.url}?t=${RENDER_NONCE}" alt="${escapeHtml(f.filename)}" />`
+                      : `<div class="media-empty">Creatomate RenderScript JSON<br/><a href="${f.url}" target="_blank" rel="noopener" style="color:#38bdf8;">Open JSON &rarr;</a></div>`}
+                </div>
+                <div style="font-weight:700;font-size:13px;word-break:break-all;">${escapeHtml(f.filename)}</div>
+                <div class="post-meta">
+                  ${f.campaign_name ? `${escapeHtml(f.campaign_name)}<br/>` : ''}
+                  ${f.language ? `${f.language.toUpperCase()} ` : ''}${f.version_number ? `v${f.version_number} · ` : ''}${f.size_kb} KB · ${formatTs(f.modified_at)}
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a class="btn btn-soft" style="text-decoration:none;flex:1;text-align:center;" href="${f.url}" download="${escapeHtml(f.filename)}">Download</a>
+                ${!f.in_current_batch ? `<button class="btn btn-reject" style="padding:7px 10px;font-size:12px;" onclick="deleteArchivedMedia('${escapeHtml(f.filename)}')">Delete</button>` : ''}
+              </div>
+            </div>
+          `).join('') || '<div class="post-card">No media files match this filter.</div>'}
+        </div>
+      `;
+    }
+
     initReviewer();
-    loadData();
+    const urlParams = new URLSearchParams(window.location.search);
+    const canvaErrParam = urlParams.get('canva_error');
+    const canvaConnectedParam = urlParams.get('canva_connected');
+    loadData().then(() => {
+      if (canvaErrParam) {
+        STATE.canvaError = canvaErrParam;
+        renderSummaryPage();
+        switchPageByName('summary');
+      } else if (canvaConnectedParam) {
+        switchPageByName('summary');
+        showToast('Canva Pro connected!');
+      }
+      if (canvaErrParam || canvaConnectedParam) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    });
   </script>
 </body>
 </html>

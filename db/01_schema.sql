@@ -131,3 +131,14 @@ CREATE TABLE IF NOT EXISTS api_usage_logs (
     metadata            JSONB DEFAULT '{}'::jsonb,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 9. OAuth Tokens (Cloud/Supabase-ready persistent store for Canva OAuth2 auto-refresh)
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+    provider            VARCHAR(50) PRIMARY KEY,
+    access_token        TEXT NOT NULL,
+    refresh_token       TEXT,
+    scope               TEXT,
+    expires_at          DOUBLE PRECISION DEFAULT 0,
+    raw_json            JSONB DEFAULT '{}'::jsonb,
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
