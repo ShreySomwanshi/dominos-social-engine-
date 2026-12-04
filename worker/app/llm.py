@@ -11,10 +11,11 @@ from pathlib import Path
 
 
 def is_llm_configured() -> bool:
-    """Return True when any live LLM key (Gemini, OpenAI) or local GPU LLM_BASE_URL is set."""
+    """Return True when any live LLM key (Gemini, OpenAI, Groq) or local GPU LLM_BASE_URL is set."""
     return bool(
         os.getenv("GEMINI_API_KEY", "").strip()
         or os.getenv("OPENAI_API_KEY", "").strip()
+        or os.getenv("GROQ_API_KEY", "").strip()
         or os.getenv("LLM_BASE_URL", "").strip()
     )
 
@@ -39,6 +40,7 @@ def _post_chat_completion(base_url: str, api_key: str, model: str, prompt: str) 
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
+            "User-Agent": "DominosSocialEngine/1.0",
         },
         method="POST",
     )
@@ -47,59 +49,91 @@ def _post_chat_completion(base_url: str, api_key: str, model: str, prompt: str) 
 
 
 def chat_json_with_model(prompt: str) -> tuple[dict, int, str, str]:
-    """Call Gemini (free tier), OpenAI, or local GPU server and return (parsed_json, tokens, provider, model_used)."""
+    """Call Gemini, OpenAI, local GPU, or Groq (and auto-fallback to Groq) and return (parsed_json, tokens, provider, model_used)."""
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
     custom_url = os.getenv("LLM_BASE_URL", "").strip()
     env_model = os.getenv("LLM_MODEL", "").strip()
+    groq_model = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
 
+    attempts: list[tuple[str, str, str, list[str]]] = []
     if custom_url:
-        base_url = custom_url.rstrip("/")
-        models = [env_model or "gpt-4o"]
-        api_key = openai_key or gemini_key or "local-gpu"
-        provider = "local_gpu_llm"
+        attempts.append((
+            "local_gpu_llm",
+            custom_url.rstrip("/"),
+            openai_key or gemini_key or "local-gpu",
+            [env_model or "gpt-4o"],
+        ))
     elif gemini_key:
-        base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
         primary = env_model if env_model.startswith("gemini") else "gemini-2.5-flash"
         candidates = [
             primary,
             "gemini-2.5-flash",
             "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
             "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
         ]
-        models = list(dict.fromkeys(candidates))
-        api_key = gemini_key
-        provider = "gemini"
-    else:
-        base_url = "https://api.openai.com/v1"
-        models = [env_model or "gpt-4o"]
-        api_key = openai_key
-        provider = "openai"
+        attempts.append((
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            gemini_key,
+            list(dict.fromkeys(candidates)),
+        ))
+    elif openai_key:
+        attempts.append((
+            "openai",
+            "https://api.openai.com/v1",
+            openai_key,
+            [env_model or "gpt-4o"],
+        ))
+
+    if groq_key:
+        groq_models = list(dict.fromkeys([
+            groq_model,
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-20b",
+            "llama-3.3-70b-versatile",
+        ]))
+        attempts.append((
+            "groq",
+            "https://api.groq.com/openai/v1",
+            groq_key,
+            groq_models,
+        ))
+
+    if not attempts:
+        raise RuntimeError("No LLM API key or LLM_BASE_URL configured.")
 
     data = None
     last_err = None
-    used_model = models[0]
-    for idx, model in enumerate(models):
-        try:
-            data = _post_chat_completion(base_url, api_key, model, prompt)
-            used_model = model
-            break
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="replace")
-            last_err = RuntimeError(f"{provider} HTTP {exc.code} for model '{model}': {err_body}")
-            if exc.code in (404, 429, 500, 503) and idx < len(models) - 1:
+    used_provider = attempts[0][0]
+    used_model = attempts[0][3][0]
+
+    for prov, base_url, api_key, models in attempts:
+        for idx, model in enumerate(models):
+            try:
+                data = _post_chat_completion(base_url, api_key, model, prompt)
+                used_provider = prov
+                used_model = model
+                break
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="replace")
+                last_err = RuntimeError(f"{prov} HTTP {exc.code} for model '{model}': {err_body}")
                 if exc.code in (429, 503):
-                    time.sleep(1.5)
-                continue
-            raise last_err from exc
-        except (TimeoutError, urllib.error.URLError) as exc:
-            last_err = RuntimeError(f"{provider} timeout/network error for model '{model}': {exc}")
-            if idx < len(models) - 1:
-                time.sleep(2)
-                continue
-            raise last_err from exc
+                    time.sleep(1.0)
+                if idx < len(models) - 1:
+                    continue
+                print(f"[LLM] Provider '{prov}' exhausted ({last_err}); trying fallback if available.")
+            except (TimeoutError, urllib.error.URLError) as exc:
+                last_err = RuntimeError(f"{prov} timeout/network error for model '{model}': {exc}")
+                if idx < len(models) - 1:
+                    time.sleep(1.0)
+                    continue
+                print(f"[LLM] Provider '{prov}' unreachable ({last_err}); trying fallback if available.")
+        if data is not None:
+            break
 
     if data is None:
         raise last_err or RuntimeError("LLM call failed")
@@ -119,8 +153,8 @@ def chat_json_with_model(prompt: str) -> tuple[dict, int, str, str]:
             parsed = json.loads(content[start : end + 1])
         else:
             raise
-    print(f"[LLM] {provider} model={used_model} tokens={tokens}")
-    return parsed, tokens, provider, used_model
+    print(f"[LLM] {used_provider} model={used_model} tokens={tokens}")
+    return parsed, tokens, used_provider, used_model
 
 
 def chat_json(prompt: str) -> tuple[dict, int, str]:

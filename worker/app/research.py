@@ -715,6 +715,8 @@ def generate_five_recommendations() -> dict:
                         est_cost = 0.0
                     elif provider == "gemini":
                         est_cost = round((tokens_used / 1000.0) * 0.0003, 4)
+                    elif provider == "groq":
+                        est_cost = round((tokens_used / 1000.0) * 0.0006, 4)
                     else:
                         est_cost = round((tokens_used / 1000.0) * 0.005, 4)
                 except Exception as exc:

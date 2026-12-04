@@ -59,10 +59,14 @@ Collect the following from Domino's Switzerland before switching off mock mode:
 
 ---
 
-## 3. Trial Acceptance & Cost Reporting
+## 3. Trial Acceptance, Reminders & Handover Packaging
 
 Before client demo / handover:
-1. Run Workflows `01`, `02`, and `03` end-to-end in n8n.
-2. Open `http://localhost:8000/dashboard` -> **Trial Acceptance** tab and verify **ALL TRIAL CHECKS PASSED**.
-3. Open **Trial API Cost Log** tab -> click **Download CSV Report** (`trial_api_cost_report.csv`).
-4. Export workflows from n8n (if modified), commit everything to the client's GitHub repository, and deploy workflows to the client's n8n instance.
+1. Run Workflows `01`, `02`, and `03` end-to-end in n8n (or via `http://localhost:8000/dashboard`).
+   * On **2. Content Ideas**, review ideas, test **Undo Review**, or change any idea's **Format** (`Static Post`, `Carousel`, `AI Video`, `Employee Video`) before Step 2.
+   * On **1. Posts to Review**, use the Stage 3 stream checkboxes (uncheck **Stream B: AI Video** anytime to save Creatomate credits via n8n IF routing).
+   * Enter your reviewer email in the header to test **Pending Approvals** and **Approved & Unpublished** SMTP reminders (`Now / 1m / 6h / 12h / 24h`) on **5. Trial Summary & Costs**.
+2. Open `http://localhost:8000/dashboard` -> **5. Trial Summary & Costs** and verify **All Checks Passed** (`all_passed: true`).
+3. Download **Trial API Usage & Cost Report** (`CSV` via `/api/handover/cost-report?format=csv` and `JSON` via `/api/handover/cost-report?format=json`) plus **Approved Pack** (`/api/handover/approved-pack?download=true`).
+4. Latest exported reports and handover docs are saved in `docs/handover_exports/` and `docs/IMPLEMENTATION_AND_SETUP_GUIDE.md`.
+5. Export workflows from n8n (if modified), commit everything to the client's GitHub repository, and deploy workflows to the client's n8n instance.

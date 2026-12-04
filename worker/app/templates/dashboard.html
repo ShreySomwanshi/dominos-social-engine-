@@ -490,9 +490,10 @@
         <p>Approve social post ideas, previews, and offers in German, English, and French.</p>
       </div>
     </div>
-    <div class="reviewer-box">
+    <div class="reviewer-box" style="flex-wrap:wrap;">
       <label for="globalReviewer">Reviewing as:</label>
       <input id="globalReviewer" type="text" placeholder="Your name (e.g. Nico)" onchange="saveReviewer(this.value)" />
+      <input id="globalReviewerEmail" type="email" placeholder="Email for SMTP reminders" onchange="saveReviewerEmail(this.value)" style="width:205px;" />
     </div>
   </header>
 
@@ -534,6 +535,18 @@
             <button class="btn btn-soft pipeline-btn" onclick="triggerPipeline('production', 'Creating Canva designs & videos...', this)">3. Create Media</button>
             <button class="btn btn-blue pipeline-btn" onclick="triggerPipeline('all', 'Running full 3-step pipeline...', this)">Run All 3 Steps</button>
           </div>
+        </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;">
+          <strong>Stage 3 Streams (n8n IF Routing):</strong>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="chk-stream-a" checked /> Stream A: Branded Design (Canva/PNG)
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="chk-stream-b" checked /> Stream B: AI Video (optional — uncheck to save Creatomate credits)
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="chk-stream-c" checked /> Stream C: Store Team Video (Whisper .srt + 9:16)
+          </label>
         </div>
         <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
@@ -635,14 +648,26 @@
     function initReviewer() {
       const saved = localStorage.getItem('dominos_reviewer_name') || 'Nico Crawford';
       document.getElementById('globalReviewer').value = saved;
+      const savedEmail = localStorage.getItem('dominos_reviewer_email') || '';
+      const emailEl = document.getElementById('globalReviewerEmail');
+      if (emailEl) emailEl.value = savedEmail;
     }
 
     function saveReviewer(val) {
       localStorage.setItem('dominos_reviewer_name', val.trim() || 'Marketing Reviewer');
     }
 
+    function saveReviewerEmail(val) {
+      localStorage.setItem('dominos_reviewer_email', val.trim());
+    }
+
     function getReviewer() {
       return document.getElementById('globalReviewer').value.trim() || 'Nico Crawford';
+    }
+
+    function getReviewerEmail() {
+      const el = document.getElementById('globalReviewerEmail');
+      return el ? el.value.trim() : '';
     }
 
     function escapeHtml(s) {
@@ -721,16 +746,18 @@
       if (refreshMedia) {
         RENDER_NONCE = Date.now();
       }
-      const [res, accRes, canvaRes, mediaRes] = await Promise.all([
+      const [res, accRes, canvaRes, mediaRes, remRes] = await Promise.all([
         fetch('/api/dashboard-data'),
         fetch('/api/handover/acceptance-status'),
         fetch('/api/canva/status').catch(() => null),
-        fetch('/api/media/library').catch(() => null)
+        fetch('/api/media/library').catch(() => null),
+        fetch('/api/reminders').catch(() => null)
       ]);
       STATE = await res.json();
       STATE.acceptance = await accRes.json();
       STATE.canva = canvaRes ? await canvaRes.json() : { connected: false, brand_templates: [] };
       STATE.mediaLibrary = mediaRes ? await mediaRes.json() : { total_files: 0, active_count: 0, archived_count: 0, files: [] };
+      STATE.reminders = remRes ? await remRes.json() : { smtp_configured: false, pending_approvals_count: 0, approved_unpublished_count: 0, jobs: [] };
 
       const activeVersions = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
       const pendingCount = activeVersions.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
@@ -764,6 +791,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           reviewer_name: getReviewer(),
+          reviewer_email: getReviewerEmail() || null,
           action,
           feedback
         })
@@ -871,6 +899,91 @@
       await loadData();
     }
 
+    async function markVersionPublished(versionId, published) {
+      const res = await fetch(`/api/versions/${versionId}/mark-published`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          published_by: getReviewer(),
+          published
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not update published status.');
+        return;
+      }
+      showToast(published ? 'Marked as Published (manual tracking)!' : 'Unmarked Published.');
+      await loadData();
+    }
+
+    async function markPostPublished(calId, published) {
+      const res = await fetch(`/api/calendar/${calId}/mark-published`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          published_by: getReviewer(),
+          published
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not mark post published.');
+        return;
+      }
+      showToast(published ? 'All approved languages marked Published!' : 'Unmarked Published.');
+      await loadData();
+    }
+
+    async function sendReminder(reminderType, delay) {
+      const email = getReviewerEmail();
+      if (!email || !email.includes('@')) {
+        showToast('Enter your email in the top header box first.');
+        document.getElementById('globalReviewerEmail')?.focus();
+        return;
+      }
+      const res = await fetch('/api/reminders/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipient_email: email,
+          reminder_type: reminderType,
+          delay
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not schedule reminder.');
+        return;
+      }
+      const job = data.job || {};
+      if (job.status === 'SENT') {
+        showToast(`SMTP reminder sent to ${email} (${job.items_count} item(s))!`);
+      } else if (job.status === 'SCHEDULED') {
+        showToast(`Reminder scheduled (${delay}) for ${email}!`);
+      } else if (job.status === 'SKIPPED_EMPTY') {
+        showToast('No matching items to remind about right now.');
+      } else {
+        showToast(job.error_message || `Reminder status: ${job.status}`);
+      }
+      await loadData();
+    }
+
+    async function overrideIdeaFormat(ideaId, productionStream) {
+      const res = await fetch(`/api/ideas/${ideaId}/format`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ production_stream: productionStream })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Could not update format.');
+        return;
+      }
+      showToast(`Idea format updated to ${productionStream.replace('_', ' ')}! Re-run Step 2 to apply.`);
+      await loadData();
+    }
+
     async function submitNewRevision(versionId) {
       const box = document.getElementById(`newcap-${versionId}`);
       const hookBox = document.getElementById(`newhook-${versionId}`);
@@ -974,13 +1087,61 @@
       `;
     }
 
+    function getSelectedStreams() {
+      return {
+        run_stream_a: document.getElementById('chk-stream-a')?.checked ?? true,
+        run_stream_b: document.getElementById('chk-stream-b')?.checked ?? true,
+        run_stream_c: document.getElementById('chk-stream-c')?.checked ?? true
+      };
+    }
+
     async function runSingleStep(stepKey) {
-      const res = await fetch(`/api/pipeline/trigger/${stepKey}`, { method: 'POST' });
+      const payload = (stepKey === 'production' || stepKey === 'all') ? getSelectedStreams() : {};
+      const res = await fetch(`/api/pipeline/trigger/${stepKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: `n8n returned HTTP ${res.status}` }));
         throw new Error(err.detail || `Step '${stepKey}' failed.`);
       }
       return res.json();
+    }
+
+    let STATUS_POLL_HANDLE = null;
+    let WAS_EXTERNAL_RUNNING = false;
+
+    async function pollPipelineStatus() {
+      try {
+        const res = await fetch('/api/pipeline/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        if (st.running && !PIPELINE_TIMER) {
+          WAS_EXTERNAL_RUNNING = true;
+          const idx = st.step === 'planning' ? 1 : st.step === 'production' ? 2 : 0;
+          setPipelineBanner({
+            title: st.active_stage || 'Pipeline running...',
+            activeIdx: idx,
+            doneCount: idx,
+            pct: 55,
+            secs: 0,
+            sub: st.message || 'Auto-refreshing from /api/pipeline/status...'
+          });
+          if (!STATUS_POLL_HANDLE) {
+            STATUS_POLL_HANDLE = setInterval(pollPipelineStatus, 2500);
+          }
+        } else if (!st.running && WAS_EXTERNAL_RUNNING) {
+          WAS_EXTERNAL_RUNNING = false;
+          if (STATUS_POLL_HANDLE) {
+            clearInterval(STATUS_POLL_HANDLE);
+            STATUS_POLL_HANDLE = null;
+          }
+          await loadData(true);
+          document.getElementById('pipelineStatus')?.classList.add('hidden');
+          showToast(st.last_error ? `Pipeline error: ${st.last_error}` : 'Pipeline update synced!');
+        }
+      } catch (_) {}
     }
 
     async function triggerPipeline(step, loadingMsg, btn) {
@@ -1168,9 +1329,10 @@
       const active = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
       const pending = active.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
       const approved = active.filter(v => v.status === 'APPROVED').length;
+      const published = active.filter(v => v.status === 'APPROVED' && v.is_published).length;
       const blocked = STATE.calendar.filter(c => c.validation_status === 'BLOCKED').length;
       document.getElementById('summaryPill').textContent =
-        `${pending} waiting for approval  |  ${approved} approved  |  ${blocked} blocked by offer rules`;
+        `${pending} waiting for approval  |  ${approved} approved (${published} published)  |  ${blocked} blocked by offer rules`;
     }
 
     function latestVersionsByCalendar(calId) {
@@ -1278,6 +1440,7 @@
           <li><strong>Props Needed:</strong> ${escapeHtml((p.props || []).join(', '))}</li>
           <li><strong>Shot List:</strong> ${escapeHtml((p.shot_list || []).join(' -> '))}</li>
           ${p.whisper_transcript ? `<li><strong>Whisper Speech Transcript (${escapeHtml(p.whisper_language || '')}):</strong> ${escapeHtml(p.whisper_transcript)}</li>` : ''}
+          ${p.srt_url ? `<li><strong>Subtitles (.srt):</strong> <a href="${p.srt_url}" download>Download .srt Captions</a></li>` : ''}
         </ul>`;
     }
 
@@ -1417,7 +1580,10 @@
 
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                  <span class="badge badge-${v.status}">${STATUS_LABELS[v.status] || v.status}</span>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span class="badge badge-${v.status}">${STATUS_LABELS[v.status] || v.status}</span>
+                    ${v.status === 'APPROVED' && v.is_published ? `<span class="badge badge-PASSED">Published${v.published_by ? ` (${escapeHtml(v.published_by)})` : ''}</span>` : ''}
+                  </div>
                   <span class="post-meta">Version ${v.version_number}${historyCount > 1 ? ` (${historyCount} total versions)` : ''}</span>
                 </div>
 
@@ -1451,7 +1617,10 @@
 
                 <div class="action-row">
                   ${v.status !== 'APPROVED' ? `<button class="btn btn-approve" onclick="submitReview(${v.id}, 'APPROVED')">Approve (${activeLang.toUpperCase()})</button>` : ''}
+                  ${v.status === 'APPROVED' && !v.is_published ? `<button class="btn btn-blue" onclick="markVersionPublished(${v.id}, true)">Mark Published (${activeLang.toUpperCase()})</button>` : ''}
+                  ${v.status === 'APPROVED' && v.is_published ? `<button class="btn btn-soft" onclick="markVersionPublished(${v.id}, false)">Unmark Published</button>` : ''}
                   ${(approvedLangs < langs.length && !hasRejected) ? `<button class="btn btn-soft" onclick="approveAllLanguages(${cal.id})">Approve All 3 Languages</button>` : ''}
+                  ${(approvedLangs === langs.length && !Object.values(latest).every(x => x.is_published)) ? `<button class="btn btn-soft" onclick="markPostPublished(${cal.id}, true)">Mark All Published</button>` : ''}
                   ${v.status === 'APPROVED' ? `<button class="btn btn-soft" onclick="undoVersionReview(${v.id})">Undo Approval (${activeLang.toUpperCase()})</button>` : ''}
                   ${(approvedLangs > 1 || (approvedLangs > 0 && v.status !== 'APPROVED')) ? `<button class="btn btn-soft" onclick="undoPostReview(${cal.id})">Undo All Approvals</button>` : ''}
                   ${hasRejected ? `<button class="btn btn-blue" onclick="undoPostReview(${cal.id})">Undo Reject (Restore to Needs Review)</button>` : ''}
@@ -1597,7 +1766,16 @@
               <div class="post-top">
                 <div>
                   <h3 class="post-title">Idea #${i + 1}: ${r.hook}</h3>
-                  <div class="post-meta">${r.intended_platform.toUpperCase()} | ${r.production_stream.replace('_', ' ')} | Primary language: ${LANG_NAMES[r.target_language] || r.target_language}</div>
+                  <div class="post-meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">
+                    <span>${r.intended_platform.toUpperCase()} | Primary language: ${LANG_NAMES[r.target_language] || r.target_language}</span>
+                    <span>| Format:</span>
+                    <select onchange="overrideIdeaFormat(${r.id}, this.value)" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;background:#fff;">
+                      <option value="static_post" ${r.production_stream === 'static_post' ? 'selected' : ''}>Static Post</option>
+                      <option value="carousel" ${r.production_stream === 'carousel' ? 'selected' : ''}>Carousel</option>
+                      <option value="ai_video" ${r.production_stream === 'ai_video' ? 'selected' : ''}>AI Video</option>
+                      <option value="employee_video" ${r.production_stream === 'employee_video' ? 'selected' : ''}>Employee Video</option>
+                    </select>
+                  </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   ${outlierLabel ? `<span class="badge badge-PASSED">${escapeHtml(outlierLabel)}</span>` : ''}
@@ -1884,6 +2062,8 @@
       const canvaErr = STATE.canvaError || '';
       const lastRuns = STATE.last_runs || {};
       const auditLogs = STATE.audit_logs || [];
+      const rem = STATE.reminders || { smtp_configured: false, pending_approvals_count: 0, approved_unpublished_count: 0, jobs: [] };
+      const remDelays = [['now', 'Now'], ['1m', '1m'], ['6h', '6h'], ['12h', '12h'], ['24h', '24h']];
       document.getElementById('page-summary').innerHTML = `
         <div class="post-card">
           <div class="post-top">
@@ -1895,8 +2075,53 @@
                 Media: <strong>${formatTs(lastRuns.production_last_run)}</strong>
               </div>
             </div>
-            <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/approved-pack?download=true">Export Approved Pack (JSON)</a>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-soft" style="text-decoration:none;" href="/api/handover/cost-report?format=json" download="trial_api_cost_report.json">Export Cost JSON</a>
+              <a class="btn btn-blue" style="text-decoration:none;" href="/api/handover/approved-pack?download=true">Export Approved Pack (JSON)</a>
+            </div>
           </div>
+        </div>
+
+        <div class="post-card">
+          <div class="post-top">
+            <div>
+              <h3 class="post-title">Live SMTP Email Reminders</h3>
+              <div class="post-meta">Uses the reviewer email entered in the header. Separate alerts for Pending Approvals and Approved &amp; Unpublished posts.</div>
+            </div>
+            <span class="badge ${rem.smtp_configured ? 'badge-PASSED' : 'badge-PENDING_HUMAN_APPROVAL'}">${rem.smtp_configured ? 'SMTP Configured' : 'SMTP Not Set in .env'}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px;">
+            <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#f8fafc;">
+              <strong>Pending Approvals (${rem.pending_approvals_count})</strong>
+              <div class="post-meta" style="margin:4px 0 10px;">Remind reviewer about drafts waiting in Needs Review / Changes Requested.</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${remDelays.map(([d, lbl]) => `<button class="btn ${d === 'now' ? 'btn-blue' : 'btn-soft'}" onclick="sendReminder('PENDING_APPROVALS', '${d}')">${lbl}</button>`).join('')}
+              </div>
+            </div>
+            <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#f8fafc;">
+              <strong>Approved &amp; Unpublished (${rem.approved_unpublished_count})</strong>
+              <div class="post-meta" style="margin:4px 0 10px;">Remind marketing team about Approved versions not yet marked Published.</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${remDelays.map(([d, lbl]) => `<button class="btn ${d === 'now' ? 'btn-blue' : 'btn-soft'}" onclick="sendReminder('APPROVED_UNPUBLISHED', '${d}')">${lbl}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Created</th><th>Recipient</th><th>Type</th><th>Delay</th><th>Items</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody>
+              ${(rem.jobs || []).map(j => `
+                <tr>
+                  <td>${formatTs(j.created_at)}</td>
+                  <td>${escapeHtml(j.recipient_email)}</td>
+                  <td>${escapeHtml(j.reminder_type)}</td>
+                  <td>${escapeHtml(j.delay_label)}</td>
+                  <td>${j.items_count}</td>
+                  <td><span class="badge ${j.status === 'SENT' ? 'badge-PASSED' : j.status === 'FAILED' ? 'badge-BLOCKED' : 'badge-PENDING_HUMAN_APPROVAL'}">${j.status}</span></td>
+                  <td>${escapeHtml(j.error_message || (j.sent_at ? 'Sent ' + formatTs(j.sent_at) : 'Scheduled for ' + formatTs(j.scheduled_for)))}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="7">No SMTP reminders sent or scheduled yet.</td></tr>'}
+            </tbody>
+          </table>
         </div>
 
         <div class="post-card">
@@ -2023,6 +2248,7 @@
         if (MEDIA_FILTER === 'VIDEO') return f.kind === 'video';
         if (MEDIA_FILTER === 'IMAGE') return f.kind === 'image';
         if (MEDIA_FILTER === 'JSON') return f.kind === 'renderscript';
+        if (MEDIA_FILTER === 'SRT') return f.kind === 'captions';
         return true;
       });
       const pills = [
@@ -2031,7 +2257,8 @@
         ['ACTIVE', `Current Batch (${lib.active_count || 0})`],
         ['VIDEO', `Videos (${files.filter(f => f.kind === 'video').length})`],
         ['IMAGE', `Images (${files.filter(f => f.kind === 'image').length})`],
-        ['JSON', `RenderScripts (${files.filter(f => f.kind === 'renderscript').length})`]
+        ['JSON', `RenderScripts (${files.filter(f => f.kind === 'renderscript').length})`],
+        ['SRT', `Captions .srt (${files.filter(f => f.kind === 'captions').length})`]
       ];
       document.getElementById('page-media').innerHTML = `
         <div class="guide-bar">
@@ -2054,7 +2281,9 @@
                     ? `<video controls preload="none" style="max-height:240px;" src="${f.url}?t=${RENDER_NONCE}"></video>`
                     : f.kind === 'image'
                       ? `<img style="max-height:240px;cursor:zoom-in;" onclick="openSingleMediaModal('${f.url}', '${escapeHtml(f.filename)}')" src="${f.url}?t=${RENDER_NONCE}" alt="${escapeHtml(f.filename)}" />`
-                      : `<div class="media-empty">Creatomate RenderScript JSON<br/><a href="${f.url}" target="_blank" rel="noopener" style="color:#38bdf8;">Open JSON &rarr;</a></div>`}
+                      : f.kind === 'captions'
+                        ? `<div class="media-empty">SubRip Captions (.srt)<br/><a href="${f.url}" target="_blank" rel="noopener" style="color:#38bdf8;">Open .srt &rarr;</a></div>`
+                        : `<div class="media-empty">Creatomate RenderScript JSON<br/><a href="${f.url}" target="_blank" rel="noopener" style="color:#38bdf8;">Open JSON &rarr;</a></div>`}
                 </div>
                 <div style="font-weight:700;font-size:13px;word-break:break-all;">${escapeHtml(f.filename)}</div>
                 <div class="post-meta">
@@ -2077,6 +2306,7 @@
     const canvaErrParam = urlParams.get('canva_error');
     const canvaConnectedParam = urlParams.get('canva_connected');
     loadData().then(() => {
+      pollPipelineStatus();
       if (canvaErrParam) {
         STATE.canvaError = canvaErrParam;
         renderSummaryPage();

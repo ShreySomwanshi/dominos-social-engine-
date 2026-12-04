@@ -1,0 +1,32 @@
+{
+  "publishing_mode": "PREVIEW_ONLY",
+  "approved_count": 1,
+  "items": [
+    {
+      "version_id": 236,
+      "calendar_id": 94,
+      "campaign_name": "Post #1: Swiss Duo Deal (2 Medium Pizzas + 1 Side) (INSTAGRAM | Static)",
+      "platform": "instagram",
+      "format": "static",
+      "production_stream": "ai_design",
+      "planned_date": "2026-12-04",
+      "product_code": "CH_MEAL_DUO_2026",
+      "product_name": "Swiss Duo Deal (2 Medium Pizzas + 1 Side)",
+      "price_chf": 29.9,
+      "language": "en",
+      "version_number": 2,
+      "caption": "Win exclusive points in our Domino's app! Follow our page, like this publication, and tag a friend in the comments below. Grab the Swiss Duo Deal (2 Medium Pizzas + 1 Side) for CHF 29.90. Valid at participating Domino's Switzerland stores. Cannot be combined with other offers.\n[v2 Refined Pre-Demo Copy]",
+      "on_screen_text": [
+        "Fresh Alpine Melt (v2)",
+        "Tag a Friend",
+        "Swiss Duo Deal CHF 29.90"
+      ],
+      "voiceover_script": "Win exclusive points in our app by following, liking, and tagging a friend today for CHF 29.90.",
+      "editable_source_type": "CANVA_DESIGN",
+      "editable_source_ref": "https://www.canva.com/api/design/eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiZXhwaXJ5IjoxNzk4OTYxMDg5NzU4fQ..Enu83o-1onL6lkfI.Urv25F0y6VwSmblJXJNG_5jwX4ALzzgHZBzKX-_0ecn6ciII2h3kihdH-hFpdU4r1p5GjRRxHzilR5jtvT5jgWJ0i-hYkMNzLo64l6OgCB0n43I.2td_bPiTpd2eyI-ma4QwjA/edit?utm_source=OC-AaIdazhtZwjN&utm_medium=referral&utm_term=ac4cf2e2-d193-41b9-93a4-bc40dbb91d77&utm_campaign=public_api_design_import_design_clicked_hyperlink",
+      "preview_media_url": "/media/stream_a_cal94_en_v2.png",
+      "status": "APPROVED",
+      "is_publishing_ready": true
+    }
+  ]
+}

@@ -1279,10 +1279,96 @@ def _get_whisper_model():
     return _WHISPER_MODEL
 
 
-def _transcribe_with_faster_whisper(video_path: Path) -> tuple[list[dict], str | None]:
-    """Extract audio via FFmpeg and transcribe spoken words with timestamps using faster-whisper."""
-    if not _has_audio_stream(video_path):
+def _normalize_whisper_lang(lang: str | None) -> str | None:
+    """Normalize Whisper language names ('german', 'french', 'english') to 2-letter codes."""
+    if not lang:
+        return None
+    low = lang.strip().lower()
+    mapping = {
+        "en": "en", "english": "en",
+        "de": "de", "german": "de", "swiss german": "de",
+        "fr": "fr", "french": "fr",
+    }
+    return mapping.get(low, low[:2] if len(low) >= 2 else None)
+
+
+def _format_srt_timestamp(seconds: float) -> str:
+    """Format seconds into SubRip HH:MM:SS,mmm timestamp."""
+    total_ms = max(0, int(round(seconds * 1000)))
+    hrs, rem = divmod(total_ms, 3_600_000)
+    mins, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def _write_srt_file(out_path: Path, entries: list[tuple[float, float, str]]) -> None:
+    """Write standard UTF-8 .srt captions file alongside rendered Stream C video."""
+    blocks: list[str] = []
+    for idx, (t0, t1, text) in enumerate(entries, start=1):
+        clean = " ".join((text or "").split())
+        if not clean:
+            continue
+        blocks.append(f"{idx}\n{_format_srt_timestamp(t0)} --> {_format_srt_timestamp(t1)}\n{clean}\n")
+    out_path.write_text("\n".join(blocks), encoding="utf-8")
+
+
+def _transcribe_with_groq_whisper(wav_path: Path) -> tuple[list[dict], str | None]:
+    """Call Groq Whisper large-v3-turbo STT API for fast multilingual timestamps."""
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not groq_key or not wav_path.exists():
         return [], None
+
+    import uuid
+    boundary = f"----DominosBoundary{uuid.uuid4().hex}"
+    audio_bytes = wav_path.read_bytes()
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo\r\n".encode("utf-8"),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\nverbose_json\r\n".encode("utf-8"),
+        (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n"
+            f"Content-Type: audio/wav\r\n\r\n"
+        ).encode("utf-8")
+        + audio_bytes
+        + b"\r\n",
+        f"--{boundary}--\r\n".encode("utf-8"),
+    ]
+    body = b"".join(parts)
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {groq_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "DominosSocialEngine/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        detected = _normalize_whisper_lang(data.get("language"))
+        raw_segs = data.get("segments") or []
+        segments = [
+            {
+                "start": round(float(s.get("start", 0.0)), 2),
+                "end": round(float(s.get("end", 0.0)), 2),
+                "text": str(s.get("text") or "").strip(),
+            }
+            for s in raw_segs
+            if str(s.get("text") or "").strip()
+        ]
+        if not segments and str(data.get("text") or "").strip():
+            segments = [{"start": 0.0, "end": 4.0, "text": str(data["text"]).strip()}]
+        return segments, detected
+    except Exception as exc:
+        print(f"[Stream C Groq Whisper] fallback to local faster-whisper: {exc}")
+        return [], None
+
+
+def _transcribe_with_faster_whisper(video_path: Path) -> tuple[list[dict], str | None, str]:
+    """Extract audio via FFmpeg and transcribe with Groq Whisper (if key set) or local faster-whisper."""
+    if not _has_audio_stream(video_path):
+        return [], None, "none"
 
     with tempfile.TemporaryDirectory() as tmp:
         wav_path = Path(tmp) / "whisper_audio.wav"
@@ -1292,7 +1378,11 @@ def _transcribe_with_faster_whisper(video_path: Path) -> tuple[list[dict], str |
             text=True,
         )
         if res.returncode != 0 or not wav_path.exists() or wav_path.stat().st_size < 1000:
-            return [], None
+            return [], None, "none"
+
+        groq_segs, groq_lang = _transcribe_with_groq_whisper(wav_path)
+        if groq_segs:
+            return groq_segs, groq_lang, "groq_whisper"
 
         try:
             import wave
@@ -1302,7 +1392,7 @@ def _transcribe_with_faster_whisper(video_path: Path) -> tuple[list[dict], str |
                 pcm_bytes = wf.readframes(wf.getnframes())
             audio_arr = np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32) / 32768.0
             if audio_arr.size < 1600:
-                return [], None
+                return [], None, "none"
 
             model = _get_whisper_model()
             raw_segments, info = model.transcribe(audio_arr, vad_filter=True, beam_size=1)
@@ -1315,11 +1405,11 @@ def _transcribe_with_faster_whisper(video_path: Path) -> tuple[list[dict], str |
                 for seg in raw_segments
                 if seg.text and seg.text.strip()
             ]
-            detected = getattr(info, "language", None)
-            return segments, detected
+            detected = _normalize_whisper_lang(getattr(info, "language", None))
+            return segments, detected, "faster_whisper"
         except Exception as exc:
             print(f"[Stream C faster-whisper] Transcription skipped: {exc}")
-            return [], None
+            return [], None, "none"
 
 
 def _build_whisper_subtitle_filters(tmp_dir: str, segments: list[dict]) -> str:
@@ -1449,10 +1539,12 @@ def _render_single_stream_c_version(
     duration_sec: float,
     whisper_segments: list[dict],
     detected_lang: str | None,
+    stt_provider: str = "faster_whisper",
 ) -> dict:
-    """Render 9:16 Store Team video with Domino's branding and Whisper/script subtitles for one version."""
+    """Render 9:16 Store Team video with Domino's branding, .srt captions, and Whisper/script subtitles."""
     out_name = f"stream_c_cal{v['calendar_id']}_{v['language']}_v{v['version_number']}.mp4"
     out_path = MEDIA_DIR / out_name
+    srt_path = out_path.with_suffix(".srt")
     payload = v.get("editable_payload_json") or {}
     hook_txt = payload.get("hook", "Store Team Behind the Scenes")
     offer_txt = payload.get("offer_guardrail", "")
@@ -1468,13 +1560,15 @@ def _render_single_stream_c_version(
         base_png = _render_stream_c_base_overlay(tmp_path, lang_code, hook_txt, offer_txt, disc_txt)
 
         timed_subs: list[tuple[float, float, Path]] = []
+        srt_entries: list[tuple[float, float, str]] = []
         if use_whisper:
-            sub_source = f"faster_whisper:{detected_lang}"
+            sub_source = f"{stt_provider}:{detected_lang}"
             for idx, seg in enumerate(whisper_segments[:30]):
                 t0 = max(0.0, float(seg["start"]))
                 t1 = max(t0 + 0.5, float(seg["end"]))
                 sp = _render_viral_subtitle_png(seg["text"], tmp_path / f"ov_c_sub_{idx}.png")
                 timed_subs.append((t0, t1, sp))
+                srt_entries.append((t0, t1, seg["text"]))
         else:
             sub_source = "localized_script"
             chunks = _split_viral_subtitle_chunks(vo_txt, v.get("on_screen_text"), hook_txt)
@@ -1484,6 +1578,9 @@ def _render_single_stream_c_version(
                 t1 = (duration_sec + 0.5) if idx == len(chunks) - 1 else (idx + 1) * seg_dur
                 sp = _render_viral_subtitle_png(chunk, tmp_path / f"ov_c_sub_{idx}.png")
                 timed_subs.append((t0, t1, sp))
+                srt_entries.append((t0, min(duration_sec, t1), chunk))
+
+        _write_srt_file(srt_path, srt_entries)
 
         overlay_inputs = ["-i", str(base_png)]
         for _, _, sp in timed_subs:
@@ -1520,12 +1617,14 @@ def _render_single_stream_c_version(
             raise RuntimeError(f"FFmpeg Stream C failed: {res.stderr[-500:]}")
 
     preview_url = f"/media/{out_name}"
+    srt_url = f"/media/{srt_path.name}"
     transcript_txt = " ".join(s["text"] for s in whisper_segments).strip()
     updated_payload = dict(payload)
     if transcript_txt:
         updated_payload["whisper_transcript"] = transcript_txt
         updated_payload["whisper_language"] = detected_lang or "unknown"
     updated_payload["subtitle_source"] = sub_source
+    updated_payload["srt_url"] = srt_url
     cur.execute(
         "UPDATE content_versions SET preview_media_url = %s, editable_payload_json = %s::jsonb WHERE id = %s",
         (preview_url, json.dumps(updated_payload), v["id"]),
@@ -1534,21 +1633,22 @@ def _render_single_stream_c_version(
         "version_id": v["id"],
         "language": v["language"],
         "preview_url": preview_url,
+        "srt_url": srt_url,
         "subtitle_source": sub_source,
     }
 
 
 def process_employee_sample_video(calendar_id: int | None = None) -> dict:
-    """Stream C: Crop raw clip to 9:16, normalize audio, transcribe with faster-whisper, and burn styled overlays."""
-    clip_cache: dict[Path, tuple[bool, float, list[dict], str | None, str]] = {}
+    """Stream C: Crop raw clip to 9:16, normalize audio, transcribe with Groq/faster-whisper, save .srt, and burn overlays."""
+    clip_cache: dict[Path, tuple[bool, float, list[dict], str | None, str, str]] = {}
 
     def _inspect_clip(cal_id: int | None):
         clip_path, src_label = _ensure_raw_employee_clip(cal_id)
         if clip_path not in clip_cache:
             ha = _has_audio_stream(clip_path)
             dur = _probe_duration(clip_path, default_sec=12.0)
-            segs, dlang = _transcribe_with_faster_whisper(clip_path)
-            clip_cache[clip_path] = (ha, dur, segs, dlang, src_label)
+            segs, dlang, stt_prov = _transcribe_with_faster_whisper(clip_path)
+            clip_cache[clip_path] = (ha, dur, segs, dlang, src_label, stt_prov)
         return clip_path, clip_cache[clip_path]
 
     processed_list: list[dict] = []
@@ -1572,37 +1672,40 @@ def process_employee_sample_video(calendar_id: int | None = None) -> dict:
             )
             versions = cur.fetchall()
             for v in versions:
-                clip_path, (has_audio, duration_sec, whisper_segments, detected_lang, _) = _inspect_clip(v["calendar_id"])
+                clip_path, (has_audio, duration_sec, whisper_segments, detected_lang, _, stt_prov) = _inspect_clip(v["calendar_id"])
                 processed_list.append(
                     _render_single_stream_c_version(
-                        cur, v, clip_path, has_audio, duration_sec, whisper_segments, detected_lang
+                        cur, v, clip_path, has_audio, duration_sec, whisper_segments, detected_lang, stt_provider=stt_prov
                     )
                 )
 
-            for _, (_, dur, segs, dlang, _) in clip_cache.items():
+            for _, (_, dur, segs, dlang, _, stt_prov) in clip_cache.items():
                 if segs:
+                    svc = stt_prov if stt_prov in ("groq_whisper", "faster_whisper") else "faster_whisper"
                     cur.execute(
                         """
                         INSERT INTO api_usage_logs (service_name, operation, is_mock, units_used, estimated_cost_usd, metadata)
-                        VALUES ('faster_whisper', 'stream_c_speech_to_text', FALSE, %s, 0.0000, %s::jsonb)
+                        VALUES (%s, 'stream_c_speech_to_text', FALSE, %s, 0.0000, %s::jsonb)
                         """,
                         (
+                            svc,
                             round(dur, 2),
-                            json.dumps({"detected_language": dlang, "segments": len(segs)}),
+                            json.dumps({"detected_language": dlang, "segments": len(segs), "provider": svc}),
                         ),
                     )
 
     if not clip_cache:
-        clip_path, (has_audio, duration_sec, whisper_segments, detected_lang, used_source) = _inspect_clip(calendar_id)
+        clip_path, (has_audio, duration_sec, whisper_segments, detected_lang, used_source, stt_prov) = _inspect_clip(calendar_id)
         transcript_text = " ".join(s["text"] for s in whisper_segments).strip()
     else:
         first_meta = next(iter(clip_cache.values()))
-        whisper_segments, detected_lang, used_source = first_meta[2], first_meta[3], first_meta[4]
+        whisper_segments, detected_lang, used_source, stt_prov = first_meta[2], first_meta[3], first_meta[4], first_meta[5]
         transcript_text = " ".join(s["text"] for s in whisper_segments).strip()
 
     return {
         "stream": "C_EMPLOYEE_VIDEO",
         "source_clip": used_source,
+        "stt_provider": stt_prov,
         "detected_speech_language": detected_lang,
         "whisper_segments_count": len(whisper_segments),
         "whisper_transcript": transcript_text,
@@ -1641,9 +1744,9 @@ def render_single_version_media(version_id: int) -> dict:
                 raw_clip, _ = _ensure_raw_employee_clip(v["calendar_id"])
                 has_audio = _has_audio_stream(raw_clip)
                 duration_sec = _probe_duration(raw_clip, default_sec=12.0)
-                whisper_segments, detected_lang = _transcribe_with_faster_whisper(raw_clip)
+                whisper_segments, detected_lang, stt_prov = _transcribe_with_faster_whisper(raw_clip)
                 out = _render_single_stream_c_version(
-                    cur, v, raw_clip, has_audio, duration_sec, whisper_segments, detected_lang
+                    cur, v, raw_clip, has_audio, duration_sec, whisper_segments, detected_lang, stt_provider=stt_prov
                 )
 
             cur.execute(

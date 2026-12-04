@@ -8,8 +8,8 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        160,
-        220
+        120,
+        200
       ]
     },
     {
@@ -24,10 +24,57 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        160,
-        420
+        120,
+        400
       ],
       "webhookId": "dominos-run-production"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nreturn [{\n  json: {\n    run_stream_a: body.run_stream_a !== undefined ? Boolean(body.run_stream_a) : true,\n    run_stream_b: body.run_stream_b !== undefined ? Boolean(body.run_stream_b) : true,\n    run_stream_c: body.run_stream_c !== undefined ? Boolean(body.run_stream_c) : true,\n  }\n}];"
+      },
+      "id": "code-prep-flags-3",
+      "name": "0. Prepare Stream Flags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-stream-a",
+              "leftValue": "={{ $('0. Prepare Stream Flags').first().json.run_stream_a }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-stream-a-3",
+      "name": "IF: Run Stream A?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        580,
+        300
+      ]
     },
     {
       "parameters": {
@@ -42,8 +89,42 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        460,
-        320
+        820,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-stream-b",
+              "leftValue": "={{ $('0. Prepare Stream Flags').first().json.run_stream_b }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-stream-b-3",
+      "name": "IF: Run Stream B (AI Video)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        300
       ]
     },
     {
@@ -59,8 +140,42 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        740,
-        320
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-stream-c",
+              "leftValue": "={{ $('0. Prepare Stream Flags').first().json.run_stream_c }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-stream-c-3",
+      "name": "IF: Run Stream C (Employee Video)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        300
       ]
     },
     {
@@ -76,23 +191,36 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1020,
-        320
+        1780,
+        200
       ]
     },
     {
       "parameters": {
-        "content": "## Domino's Switzerland: Three Production Streams\n\n- **Stream A (AI Design):** Calls Canva Autofill API (or Pillow PNG renderer in `MOCK_MODE=true`) for `PASSED` static/carousel drafts.\n- **Stream B (AI Video):** Calls fal.ai + ElevenLabs + Creatomate RenderScript (or FFmpeg 9:16 renderer in `MOCK_MODE=true`) and saves `.renderscript.json` + `.mp4`.\n- **Stream C (Employee Video):** Crops raw horizontal clip to 9:16 vertical, normalizes audio (`loudnorm`), and burns captions.\n- **Output:** All previews appear inline on `http://localhost:8000/dashboard` in `PENDING_HUMAN_APPROVAL`.",
-        "height": 230,
-        "width": 620
+        "jsCode": "const flags = $('0. Prepare Stream Flags').first().json;\nreturn [{\n  json: {\n    status: 'completed',\n    selected_streams: flags,\n    note: 'Selective Stage 3 completed via n8n IF routing.'\n  }\n}];"
+      },
+      "id": "code-summary-3",
+      "name": "4. Production Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Domino's Switzerland: Selective Production Streams (IF Routing)\n\n- **0. Prepare Stream Flags:** Reads `run_stream_a`, `run_stream_b`, `run_stream_c` from dashboard webhook (defaults all to `true` on manual trigger).\n- **IF: Run Stream A?:** Renders Canva Autofill / Pillow PNGs for `PASSED` static/carousel drafts.\n- **IF: Run Stream B?:** Optional Creatomate / FFmpeg 9:16 AI video (uncheck in UI to save Creatomate credits).\n- **IF: Run Stream C?:** Crops store-team video to 9:16, normalizes audio (`loudnorm`), transcribes with Groq/faster-whisper + `.srt`, and burns captions.",
+        "height": 240,
+        "width": 720
       },
       "id": "sticky-note-3",
       "name": "Workflow Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        440,
-        20
+        360,
+        0
       ]
     }
   ],
@@ -101,7 +229,7 @@
       "main": [
         [
           {
-            "node": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
+            "node": "0. Prepare Stream Flags",
             "type": "main",
             "index": 0
           }
@@ -112,7 +240,36 @@
       "main": [
         [
           {
+            "node": "0. Prepare Stream Flags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "0. Prepare Stream Flags": {
+      "main": [
+        [
+          {
+            "node": "IF: Run Stream A?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Run Stream A?": {
+      "main": [
+        [
+          {
             "node": "1. Stream A: AI Design (Canva / PNG DE-EN-FR)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Run Stream B (AI Video)?",
             "type": "main",
             "index": 0
           }
@@ -123,7 +280,25 @@
       "main": [
         [
           {
+            "node": "IF: Run Stream B (AI Video)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Run Stream B (AI Video)?": {
+      "main": [
+        [
+          {
             "node": "2. Stream B: AI Video (Creatomate / MP4 DE-EN-FR)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Run Stream C (Employee Video)?",
             "type": "main",
             "index": 0
           }
@@ -134,7 +309,36 @@
       "main": [
         [
           {
+            "node": "IF: Run Stream C (Employee Video)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Run Stream C (Employee Video)?": {
+      "main": [
+        [
+          {
             "node": "3. Stream C: Employee Video (FFmpeg 9:16 + Loudnorm)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4. Production Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Stream C: Employee Video (FFmpeg 9:16 + Loudnorm)": {
+      "main": [
+        [
+          {
+            "node": "4. Production Summary",
             "type": "main",
             "index": 0
           }

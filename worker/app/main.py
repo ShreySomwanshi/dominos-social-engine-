@@ -3,13 +3,14 @@ import io
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Optional
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -35,6 +36,11 @@ from app.production import (
     render_stream_a_designs,
     render_stream_b_videos,
     save_uploaded_employee_video,
+)
+from app.reminders import (
+    is_smtp_configured,
+    schedule_or_send_reminder,
+    start_reminder_scheduler,
 )
 from app.research import (
     collect_posts_for_watchlist,
@@ -89,7 +95,33 @@ def ensure_schema_extensions() -> None:
                 );
                 """
             )
+            cur.execute(
+                """
+                ALTER TABLE content_versions
+                ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS published_by VARCHAR(120);
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS reminder_jobs (
+                    id                  SERIAL PRIMARY KEY,
+                    recipient_email     VARCHAR(200) NOT NULL,
+                    reminder_type       VARCHAR(50) NOT NULL CHECK (reminder_type IN ('PENDING_APPROVALS', 'APPROVED_UNPUBLISHED')),
+                    delay_label         VARCHAR(20) NOT NULL,
+                    scheduled_for       TIMESTAMPTZ NOT NULL,
+                    status              VARCHAR(30) NOT NULL DEFAULT 'SCHEDULED'
+                                        CHECK (status IN ('SCHEDULED', 'SENT', 'FAILED', 'SKIPPED_EMPTY')),
+                    items_count         INTEGER NOT NULL DEFAULT 0,
+                    error_message       TEXT,
+                    sent_at             TIMESTAMPTZ,
+                    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                """
+            )
     sync_swiss_watchlist_accounts()
+    start_reminder_scheduler()
 
 
 class ReviewActionRequest(BaseModel):
@@ -108,6 +140,27 @@ class IdeaReviewRequest(BaseModel):
     reviewer_name: str = Field(..., min_length=1)
     action: str = Field(..., pattern="^(PENDING_REVIEW|APPROVED|REJECTED|CHANGES_REQUESTED)$")
     feedback: str = ""
+
+
+class IdeaFormatRequest(BaseModel):
+    production_stream: str = Field(..., pattern="^(static_post|carousel|ai_video|employee_video)$")
+
+
+class PipelineTriggerRequest(BaseModel):
+    run_stream_a: bool = True
+    run_stream_b: bool = True
+    run_stream_c: bool = True
+
+
+class MarkPublishedRequest(BaseModel):
+    published_by: str = Field(default="Marketing Reviewer", min_length=1)
+    published: bool = True
+
+
+class SendReminderRequest(BaseModel):
+    recipient_email: str = Field(..., min_length=3)
+    reminder_type: str = Field(..., pattern="^(PENDING_APPROVALS|APPROVED_UNPUBLISHED)$")
+    delay: str = Field(default="now", pattern="^(now|1m|6h|12h|24h)$")
 
 
 class ReviseVersionRequest(BaseModel):
@@ -349,6 +402,26 @@ def api_review_idea(idea_id: int, req: IdeaReviewRequest) -> dict:
                 RETURNING id, review_status, reviewer_name, reviewer_feedback, reviewed_at
                 """,
                 (req.action, req.reviewer_name, req.feedback, idea_id),
+            )
+            updated = cur.fetchone()
+            if not updated:
+                raise HTTPException(status_code=404, detail="Content idea not found")
+    return updated
+
+
+@app.post("/api/ideas/{idea_id}/format")
+def api_override_idea_format(idea_id: int, req: IdeaFormatRequest) -> dict:
+    """Override an idea's production format (Static / Carousel / AI Video / Employee Video) before Stage 2 planning."""
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE content_recommendations
+                SET production_stream = %s
+                WHERE id = %s
+                RETURNING id, production_stream, intended_platform, hook, review_status
+                """,
+                (req.production_stream, idea_id),
             )
             updated = cur.fetchone()
             if not updated:
@@ -649,6 +722,8 @@ def api_media_library() -> dict:
                 kind = "video"
             elif low.endswith(".renderscript.json"):
                 kind = "renderscript"
+            elif low.endswith(".srt"):
+                kind = "captions"
             else:
                 continue
 
@@ -716,11 +791,39 @@ def api_delete_archived_media(filename: str) -> dict:
     return {"deleted": filename}
 
 
-def _call_n8n_webhook(path: str) -> dict:
+_PIPELINE_LOCK = threading.Lock()
+_PIPELINE_STATUS: dict = {
+    "running": False,
+    "step": None,
+    "active_stage": None,
+    "message": "Idle",
+    "selected_streams": {"run_stream_a": True, "run_stream_b": True, "run_stream_c": True},
+    "started_at": None,
+    "updated_at": None,
+    "finished_at": None,
+    "last_error": None,
+}
+
+
+def _set_pipeline_status(**updates) -> None:
+    with _PIPELINE_LOCK:
+        _PIPELINE_STATUS.update(updates)
+        _PIPELINE_STATUS["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+
+@app.get("/api/pipeline/status")
+def api_pipeline_status() -> dict:
+    """Return live execution state for dashboard auto-refresh and multi-tab sync."""
+    with _PIPELINE_LOCK:
+        return dict(_PIPELINE_STATUS)
+
+
+def _call_n8n_webhook(path: str, payload: dict | None = None) -> dict:
     """Trigger an active n8n workflow webhook inside the Docker network."""
     n8n_base = os.getenv("N8N_INTERNAL_URL", "http://n8n:5678")
     url = f"{n8n_base}/webhook/{path}"
-    req = urllib.request.Request(url, data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+    body_bytes = json.dumps(payload or {}).encode("utf-8")
+    req = urllib.request.Request(url, data=body_bytes, headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=360) as resp:
             raw = resp.read().decode("utf-8") or "{}"
@@ -738,8 +841,11 @@ def _call_n8n_webhook(path: str) -> dict:
 
 
 @app.post("/api/pipeline/trigger/{step}")
-def api_trigger_n8n_step(step: str) -> dict:
-    """Trigger n8n workflows directly from the Approval Dashboard."""
+def api_trigger_n8n_step(
+    step: str,
+    req: PipelineTriggerRequest = Body(default=PipelineTriggerRequest()),
+) -> dict:
+    """Trigger n8n workflows directly from the Approval Dashboard (with selective Stage 3 stream flags)."""
     webhook_map = {
         "research": ["run-research"],
         "planning": ["run-planning"],
@@ -749,8 +855,53 @@ def api_trigger_n8n_step(step: str) -> dict:
     paths = webhook_map.get(step)
     if not paths:
         raise HTTPException(status_code=404, detail="Unknown pipeline step")
-    results = {p: _call_n8n_webhook(p) for p in paths}
-    return {"triggered": paths, "results": results}
+
+    stream_flags = {
+        "run_stream_a": req.run_stream_a,
+        "run_stream_b": req.run_stream_b,
+        "run_stream_c": req.run_stream_c,
+    }
+    stage_labels = {
+        "run-research": "Stage 1: Research & Outlier Scoring",
+        "run-planning": "Stage 2: Guardrail Gate & EN/FR/DE Drafting",
+        "run-production": "Stage 3: Selective Media Production",
+    }
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    _set_pipeline_status(
+        running=True,
+        step=step,
+        active_stage=stage_labels.get(paths[0], step),
+        message=f"Running {step}...",
+        selected_streams=stream_flags,
+        started_at=now_iso,
+        finished_at=None,
+        last_error=None,
+    )
+    results = {}
+    try:
+        for p in paths:
+            _set_pipeline_status(
+                active_stage=stage_labels.get(p, p),
+                message=f"Executing n8n webhook /webhook/{p}...",
+            )
+            results[p] = _call_n8n_webhook(p, stream_flags if p == "run-production" else {})
+        _set_pipeline_status(
+            running=False,
+            active_stage="Completed",
+            message=f"Completed '{step}' cleanly.",
+            finished_at=datetime.now(timezone.utc).isoformat(),
+        )
+        return {"triggered": paths, "selected_streams": stream_flags, "results": results}
+    except Exception as exc:
+        _set_pipeline_status(
+            running=False,
+            active_stage="Failed",
+            message=str(getattr(exc, "detail", exc)),
+            finished_at=datetime.now(timezone.utc).isoformat(),
+            last_error=str(getattr(exc, "detail", exc)),
+        )
+        raise
 
 
 @app.post("/api/research/score-outliers")
@@ -1040,6 +1191,114 @@ def api_reset_calendar_review(
                 restored_ids.append(v["id"])
 
     return {"calendar_id": calendar_id, "restored_version_ids": restored_ids, "status": "PENDING_HUMAN_APPROVAL"}
+
+
+@app.post("/api/versions/{version_id}/mark-published")
+def api_mark_version_published(version_id: int, req: MarkPublishedRequest = MarkPublishedRequest()) -> dict:
+    """Track manual client publishing status for APPROVED versions (Trial remains PREVIEW_ONLY)."""
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, status FROM content_versions WHERE id = %s", (version_id,))
+            ver = cur.fetchone()
+            if not ver:
+                raise HTTPException(status_code=404, detail="Content version not found")
+            if ver["status"] != "APPROVED":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Only APPROVED versions can be marked as published.",
+                )
+            cur.execute(
+                """
+                UPDATE content_versions
+                SET is_published = %s,
+                    published_at = CASE WHEN %s THEN NOW() ELSE NULL END,
+                    published_by = CASE WHEN %s THEN %s ELSE NULL END
+                WHERE id = %s
+                RETURNING id, status, is_publishing_ready, is_published, published_at, published_by
+                """,
+                (req.published, req.published, req.published, req.published_by, version_id),
+            )
+            return cur.fetchone()
+
+
+@app.post("/api/calendar/{calendar_id}/mark-published")
+def api_mark_calendar_published(calendar_id: int, req: MarkPublishedRequest = MarkPublishedRequest()) -> dict:
+    """Mark all APPROVED active language versions of a post as published (manual tracking)."""
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, status FROM content_versions
+                WHERE calendar_id = %s AND status = 'APPROVED'
+                """,
+                (calendar_id,),
+            )
+            approved = cur.fetchall()
+            if not approved:
+                raise HTTPException(
+                    status_code=400,
+                    detail="No APPROVED versions found for this post.",
+                )
+            ids = [r["id"] for r in approved]
+            cur.execute(
+                """
+                UPDATE content_versions
+                SET is_published = %s,
+                    published_at = CASE WHEN %s THEN NOW() ELSE NULL END,
+                    published_by = CASE WHEN %s THEN %s ELSE NULL END
+                WHERE id = ANY(%s)
+                RETURNING id
+                """,
+                (req.published, req.published, req.published, req.published_by, ids),
+            )
+            updated_ids = [r["id"] for r in cur.fetchall()]
+    return {"calendar_id": calendar_id, "updated_version_ids": updated_ids, "is_published": req.published}
+
+
+@app.get("/api/reminders")
+def api_get_reminders() -> dict:
+    """Return SMTP configuration status, pending/unpublished counts, and recent reminder jobs."""
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT COUNT(*) AS c
+                FROM content_versions cv
+                JOIN content_calendar cc ON cc.id = cv.calendar_id
+                WHERE cc.validation_status = 'PASSED'
+                  AND cv.status IN ('PENDING_HUMAN_APPROVAL', 'REVISION_REQUESTED')
+                """
+            )
+            pending_count = int(cur.fetchone()["c"])
+            cur.execute(
+                """
+                SELECT COUNT(*) AS c
+                FROM content_versions cv
+                JOIN content_calendar cc ON cc.id = cv.calendar_id
+                WHERE cc.validation_status = 'PASSED'
+                  AND cv.status = 'APPROVED'
+                  AND COALESCE(cv.is_published, FALSE) = FALSE
+                """
+            )
+            approved_unpublished_count = int(cur.fetchone()["c"])
+            cur.execute("SELECT * FROM reminder_jobs ORDER BY id DESC LIMIT 20")
+            jobs = cur.fetchall()
+
+    return {
+        "smtp_configured": is_smtp_configured(),
+        "pending_approvals_count": pending_count,
+        "approved_unpublished_count": approved_unpublished_count,
+        "jobs": jobs,
+    }
+
+
+@app.post("/api/reminders/send")
+def api_send_reminder(req: SendReminderRequest) -> dict:
+    """Send immediately ('now') or schedule ('1m','6h','12h','24h') an SMTP reminder email."""
+    if "@" not in req.recipient_email:
+        raise HTTPException(status_code=400, detail="Please enter a valid recipient email address.")
+    job = schedule_or_send_reminder(req.recipient_email, req.reminder_type, req.delay)
+    return {"smtp_configured": is_smtp_configured(), "job": job}
 
 
 @app.post("/api/calendar/{calendar_id}/reschedule")

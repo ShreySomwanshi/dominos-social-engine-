@@ -105,6 +105,9 @@ CREATE TABLE IF NOT EXISTS content_versions (
     status                  VARCHAR(30) NOT NULL DEFAULT 'PENDING_HUMAN_APPROVAL'
                             CHECK (status IN ('PENDING_HUMAN_APPROVAL', 'REVISION_REQUESTED', 'APPROVED', 'REJECTED', 'SUPERSEDED')),
     is_publishing_ready     BOOLEAN GENERATED ALWAYS AS (status = 'APPROVED') STORED,
+    is_published            BOOLEAN NOT NULL DEFAULT FALSE,
+    published_at            TIMESTAMPTZ,
+    published_by            VARCHAR(120),
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (calendar_id, language, version_number)
 );
@@ -115,7 +118,7 @@ CREATE TABLE IF NOT EXISTS approval_logs (
     content_version_id  INTEGER NOT NULL REFERENCES content_versions(id) ON DELETE CASCADE,
     reviewer_name       VARCHAR(120) NOT NULL,
     reviewer_email      VARCHAR(150),
-    action              VARCHAR(30) NOT NULL CHECK (action IN ('APPROVED', 'REJECTED', 'REVISION_REQUESTED')),
+    action              VARCHAR(30) NOT NULL CHECK (action IN ('APPROVED', 'REJECTED', 'REVISION_REQUESTED', 'UNDO_TO_PENDING')),
     feedback            TEXT,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -141,4 +144,19 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
     expires_at          DOUBLE PRECISION DEFAULT 0,
     raw_json            JSONB DEFAULT '{}'::jsonb,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 10. SMTP Reminder Jobs (Pending Approvals & Approved-but-Unpublished alerts)
+CREATE TABLE IF NOT EXISTS reminder_jobs (
+    id                  SERIAL PRIMARY KEY,
+    recipient_email     VARCHAR(200) NOT NULL,
+    reminder_type       VARCHAR(50) NOT NULL CHECK (reminder_type IN ('PENDING_APPROVALS', 'APPROVED_UNPUBLISHED')),
+    delay_label         VARCHAR(20) NOT NULL,
+    scheduled_for       TIMESTAMPTZ NOT NULL,
+    status              VARCHAR(30) NOT NULL DEFAULT 'SCHEDULED'
+                        CHECK (status IN ('SCHEDULED', 'SENT', 'FAILED', 'SKIPPED_EMPTY')),
+    items_count         INTEGER NOT NULL DEFAULT 0,
+    error_message       TEXT,
+    sent_at             TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

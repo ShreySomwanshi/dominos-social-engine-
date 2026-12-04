@@ -55,7 +55,13 @@ End-to-end **Instagram & TikTok** AI-assisted content engine supporting **German
 │   ├── 01_schema.sql
 │   └── 02_seed_mock.sql
 ├── docs/
-│   └── CLIENT_HANDOVER_GUIDE.md
+│   ├── CLIENT_HANDOVER_GUIDE.md
+│   ├── IMPLEMENTATION_AND_SETUP_GUIDE.md
+│   └── handover_exports/
+│       ├── dominos_approved_pack.json
+│       ├── trial_acceptance_snapshot.json
+│       ├── trial_api_cost_report.csv
+│       └── trial_api_cost_report.json
 ├── media/                  # Generated PNGs, MP4s, RenderScript JSONs
 ├── workflows/
 │   ├── 01_research_and_outliers.json

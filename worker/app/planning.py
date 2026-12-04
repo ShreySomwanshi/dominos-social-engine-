@@ -673,6 +673,8 @@ def localise_passed_calendar() -> dict:
                 est_cost = 0.0
             elif provider == "gemini":
                 est_cost = round((total_tokens / 1000.0) * 0.0003, 4)
+            elif provider == "groq":
+                est_cost = round((total_tokens / 1000.0) * 0.0006, 4)
             else:
                 est_cost = round((total_tokens / 1000.0) * 0.005, 4)
             cur.execute(
