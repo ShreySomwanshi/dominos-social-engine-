@@ -344,8 +344,8 @@ def import_watchlist_posts_from_csv(csv_text: str) -> dict:
     return {"imported": len(scored), "outliers_flagged": len(flagged), "posts": scored}
 
 
-def collect_posts_for_watchlist(results_per_account: int = 5) -> list[dict]:
-    """Scrape active IG/TikTok watchlist accounts via Apify when token is set, with safe fallback on timeout."""
+def collect_posts_for_watchlist(results_per_account: int = 3) -> list[dict]:
+    """Scrape active IG/TikTok watchlist accounts via chunked Apify calls, with safe fallback on timeout."""
     token = os.getenv("APIFY_API_TOKEN", "").strip()
     if not token:
         with get_conn() as conn:
@@ -373,33 +373,38 @@ def collect_posts_for_watchlist(results_per_account: int = 5) -> list[dict]:
     posts_payload: list[dict] = []
     errors: list[str] = []
 
-    def _scrape_ig():
+    def _chunk_handles(handles: list[str], size: int = 2) -> list[list[str]]:
+        return [handles[i : i + size] for i in range(0, len(handles), size)]
+
+    def _scrape_ig_batch(batch: list[str]) -> list[dict]:
         items = _run_apify_actor(
             "apify~instagram-post-scraper",
-            {"username": list(ig_accounts.keys()), "resultsLimit": results_per_account},
+            {"username": batch, "resultsLimit": results_per_account},
             token,
+            wait_secs=65,
         )
         return _map_instagram_items(items, ig_accounts)
 
-    def _scrape_tt():
+    def _scrape_tt_batch(batch: list[str]) -> list[dict]:
         items = _run_apify_actor(
             "clockworks~tiktok-scraper",
-            {"profiles": list(tt_accounts.keys()), "resultsPerPage": results_per_account},
+            {"profiles": batch, "resultsPerPage": results_per_account},
             token,
+            wait_secs=65,
         )
         return _map_tiktok_items(items, tt_accounts)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         futs = {}
-        if ig_accounts:
-            futs["instagram"] = pool.submit(_scrape_ig)
-        if tt_accounts:
-            futs["tiktok"] = pool.submit(_scrape_tt)
-        for platform, fut in futs.items():
+        for idx, batch in enumerate(_chunk_handles(list(ig_accounts.keys()), 2)):
+            futs[f"instagram_{idx}_{'+'.join(batch)}"] = pool.submit(_scrape_ig_batch, batch)
+        for idx, batch in enumerate(_chunk_handles(list(tt_accounts.keys()), 2)):
+            futs[f"tiktok_{idx}_{'+'.join(batch)}"] = pool.submit(_scrape_tt_batch, batch)
+        for label, fut in futs.items():
             try:
                 posts_payload.extend(fut.result())
             except Exception as exc:
-                errors.append(f"{platform}_apify_error: {exc}")
+                errors.append(f"{label}_apify_error: {exc}")
 
     with get_conn() as conn:
         with conn.cursor() as cur:

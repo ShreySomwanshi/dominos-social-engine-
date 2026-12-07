@@ -246,7 +246,7 @@ def _get_food_hero_image(offer_hint: str) -> Path | None:
         broll_vid, _, _ = _get_pexels_food_video(offer_hint)
         if broll_vid and broll_vid.exists():
             res = subprocess.run(
-                ["ffmpeg", "-y", "-ss", "00:00:02", "-i", str(broll_vid), "-vframes", "1", "-q:v", "2", str(img_path)],
+                ["ffmpeg", "-y", "-ss", "00:00:01", "-i", str(broll_vid), "-vframes", "1", "-q:v", "2", str(img_path)],
                 capture_output=True,
                 text=True,
             )
