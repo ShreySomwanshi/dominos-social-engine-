@@ -41,21 +41,31 @@ def _choose_guardrail_code(
     fallback_idx: int,
     used_codes: set[str] | None = None,
     active_offers: list[dict] | None = None,
+    cal_stream: str = "",
 ) -> str:
-    """Dynamically pick a valid active offer from brand_guardrails while promoting batch variety."""
+    """Dynamically pick a valid active offer from brand_guardrails while matching Stream C to pizza offers."""
     text = f"{rec.get('idea_summary', '')} {rec.get('hook', '')} {rec.get('creative_brief', '')}".lower()
     used = used_codes if used_codes is not None else set()
 
     if active_offers:
+        pool = active_offers
+        if cal_stream == "employee_video":
+            pizza_pool = [
+                o for o in active_offers
+                if not any(k in f"{o['product_code']} {o.get('product_name', '')}".lower() for k in ("lava", "cake", "dessert", "sweet"))
+            ]
+            if pizza_pool:
+                pool = pizza_pool
+
         scored: list[tuple[int, str]] = []
-        for idx, off in enumerate(active_offers):
+        for idx, off in enumerate(pool):
             code = off["product_code"]
             haystack = f"{code} {off.get('product_name', '')} {off.get('promo_terms', '')}".lower()
             tokens = {t.strip(".,()[]/:;-") for t in haystack.split() if len(t.strip(".,()[]/:;-")) >= 3}
             score = sum(2 for tok in tokens if tok in text)
             if "lava" in code.lower() and any(k in text for k in ("dessert", "sweet", "chocolate", "cake", "dip")):
                 score += 3
-            if "lunch" in code.lower() and any(k in text for k in ("monday", "diet", "midday", "office", "takeaway")):
+            if "lunch" in code.lower() and any(k in text for k in ("monday", "diet", "midday", "office", "takeaway", "pizza")):
                 score += 3
             if "raclette" in code.lower() and any(k in text for k in ("winter", "cheese", "alpine", "crust", "oven")):
                 score += 3
@@ -67,8 +77,8 @@ def _choose_guardrail_code(
             if score > 0 and code not in used:
                 used.add(code)
                 return code
-        for offset in range(len(active_offers)):
-            cand = active_offers[(fallback_idx + offset) % len(active_offers)]["product_code"]
+        for offset in range(len(pool)):
+            cand = pool[(fallback_idx + offset) % len(pool)]["product_code"]
             if cand not in used:
                 used.add(cand)
                 return cand
@@ -155,7 +165,9 @@ def build_sample_calendar(req: BuildCalendarRequest) -> dict:
             for idx, rec in enumerate(recs):
                 cal_format, cal_stream = _map_stream_to_calendar(rec["production_stream"])
                 planned_date = base_date + timedelta(days=idx)
-                product_code = _choose_guardrail_code(rec, idx, used_codes=used_codes, active_offers=active_offers)
+                product_code = _choose_guardrail_code(
+                    rec, idx, used_codes=used_codes, active_offers=active_offers, cal_stream=cal_stream
+                )
 
                 cur.execute("SELECT id, product_name FROM brand_guardrails WHERE product_code = %s", (product_code,))
                 gr = cur.fetchone()

@@ -122,22 +122,114 @@ def _ensure_raw_employee_clip(calendar_id: int | None = None) -> tuple[Path, str
         return raw_clip, f"synthetic_fallback: {exc}"
 
 
-def _get_food_hero_image(offer_hint: str) -> Path | None:
-    """Return a cached appetizing food photo via Gemini Image API or crisp video frame extraction."""
-    _ensure_media_dir()
-    low = (offer_hint or "").lower()
+def _derive_media_slug_and_query(offer_hint: str) -> tuple[str, str, str, str]:
+    """Map an offer/draft hint to (cache_slug, image_prompt, video_search_query, frame_timestamp)."""
+    import hashlib
+    import re
+
+    raw = (offer_hint or "").strip()
+    low = raw.lower()
     if "lava" in low or "cake" in low or "chocolate" in low:
-        slug, ss = "lava_cake", "00:00:08"
-        prompt = "Appetizing studio food photography of warm molten chocolate lava cake next to a fresh pizza box on dark wood, moody warm lighting, no text, no watermark"
-    elif "raclette" in low or "alpine" in low:
-        slug, ss = "raclette", "00:00:03"
-        prompt = "Close-up appetizing food photography of golden bubbly melted Swiss raclette cheese pizza slice pulled hot on a wooden board, rich crust, warm lighting, no text"
-    elif "lunch" in low or "carry" in low:
-        slug, ss = "lunch_pizza", "00:00:05"
-        prompt = "Top-angle overhead studio shot of freshly baked pepperoni and margherita medium pizza in an open cardboard delivery box on clean slate, vibrant, no text"
-    else:
-        slug, ss = "duo_deal", "00:00:02"
-        prompt = "Overhead lifestyle food photography of two fresh artisan pizzas with crispy golden garlic bread sides on a wooden table, warm evening lighting, no text"
+        return (
+            "lava_cake",
+            "Appetizing studio food photography of warm molten chocolate lava cake next to a fresh pizza box on dark wood, moody warm lighting, no text, no watermark",
+            "chocolate lava cake dessert",
+            "00:00:08",
+        )
+    if "raclette" in low or "alpine" in low:
+        return (
+            "raclette",
+            "Close-up appetizing food photography of golden bubbly melted Swiss raclette cheese pizza slice pulled hot on a wooden board, rich crust, warm lighting, no text",
+            "melted cheese pizza",
+            "00:00:03",
+        )
+    if "lunch" in low or "carry" in low:
+        return (
+            "lunch_pizza",
+            "Top-angle overhead studio shot of freshly baked pepperoni and margherita medium pizza in an open cardboard delivery box on clean slate, vibrant, no text",
+            "pepperoni pizza",
+            "00:00:05",
+        )
+    if "duo" in low or ("2 medium" in low and "side" in low):
+        return (
+            "duo_deal",
+            "Overhead lifestyle food photography of two fresh artisan pizzas with crispy golden garlic bread sides on a wooden table, warm evening lighting, no text",
+            "pizza slice",
+            "00:00:02",
+        )
+
+    cleaned = re.sub(r"post\s*#\d+\s*:\s*", "", raw, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\([^)]*\)", "", cleaned)
+    cleaned = re.sub(r"chf\s*\d+(?:\.\d{2})?", "", cleaned, flags=re.IGNORECASE)
+    words = re.findall(r"[a-zA-Z0-9]+", cleaned.lower())
+    stop = {"the", "and", "for", "with", "limited", "edition", "offer", "deal", "new", "swiss", "dominos"}
+    keywords = [w for w in words if len(w) >= 3 and w not in stop][:4]
+    topic = " ".join(keywords) if keywords else "artisan pizza"
+    slug_base = "_".join(keywords[:3]) if keywords else "custom"
+    short_hash = hashlib.sha1(topic.encode("utf-8")).hexdigest()[:6]
+    return (
+        f"{slug_base}_{short_hash}",
+        f"Appetizing studio food photography of {topic} pizza restaurant dish on dark slate, warm moody lighting, high resolution, no text, no watermark",
+        topic,
+        "00:00:02",
+    )
+
+
+def _fetch_stock_photo_to_path(query: str, out_path: Path) -> bool:
+    """Download a free food photo via Pixabay or Pexels API when Gemini Image is unavailable."""
+    pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
+    img_url = None
+
+    if pixabay_key:
+        params = urllib.parse.urlencode({"key": pixabay_key, "q": query, "image_type": "photo", "per_page": 5})
+        try:
+            req = urllib.request.Request(
+                f"https://pixabay.com/api/?{params}",
+                headers={"User-Agent": "DominosSocialEngine/1.0"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                hits = json.loads(resp.read().decode("utf-8")).get("hits") or []
+            if hits:
+                img_url = hits[0].get("largeImageURL") or hits[0].get("webformatURL")
+        except Exception as exc:
+            print(f"[Pixabay Photo] Search failed for '{query}': {exc}")
+
+    if not img_url and pexels_key:
+        params = urllib.parse.urlencode({"query": query, "per_page": 5})
+        try:
+            req = urllib.request.Request(
+                f"https://api.pexels.com/v1/search?{params}",
+                headers={"Authorization": pexels_key, "User-Agent": "DominosSocialEngine/1.0"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                photos = json.loads(resp.read().decode("utf-8")).get("photos") or []
+            if photos:
+                src = photos[0].get("src") or {}
+                img_url = src.get("large2x") or src.get("large") or src.get("medium")
+        except Exception as exc:
+            print(f"[Pexels Photo] Search failed for '{query}': {exc}")
+
+    if not img_url:
+        return False
+    try:
+        dl_req = urllib.request.Request(img_url, headers={"User-Agent": "DominosSocialEngine/1.0"})
+        with urllib.request.urlopen(dl_req, timeout=30) as resp:
+            out_path.write_bytes(resp.read())
+        return out_path.exists() and out_path.stat().st_size > 5_000
+    except Exception as exc:
+        print(f"[Stock Photo] Download failed: {exc}")
+        if out_path.exists():
+            out_path.unlink()
+        return False
+
+
+def _get_food_hero_image(offer_hint: str) -> Path | None:
+    """Return a cached appetizing food photo, or dynamically generate/download one matching the draft."""
+    _ensure_media_dir()
+    slug, prompt, query, ss = _derive_media_slug_and_query(offer_hint)
 
     img_path = STOCK_DIR / f"{slug}.jpg"
     if img_path.exists() and img_path.stat().st_size > 10_000:
@@ -146,7 +238,24 @@ def _get_food_hero_image(offer_hint: str) -> Path | None:
     if generate_food_image(prompt, img_path) and img_path.exists():
         return img_path
 
-    # Automatic zero-cost fallback: extract crisp frame directly from the real YouTube pizza video
+    if _fetch_stock_photo_to_path(query, img_path):
+        return img_path
+
+    # Try extracting a crisp frame from a topic-matched B-roll video (Pixabay / Pexels / yt-dlp)
+    try:
+        broll_vid, _, _ = _get_pexels_food_video(offer_hint)
+        if broll_vid and broll_vid.exists():
+            res = subprocess.run(
+                ["ffmpeg", "-y", "-ss", "00:00:02", "-i", str(broll_vid), "-vframes", "1", "-q:v", "2", str(img_path)],
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode == 0 and img_path.exists() and img_path.stat().st_size > 5_000:
+                return img_path
+    except Exception as exc:
+        print(f"[Stock] B-roll frame extraction failed: {exc}")
+
+    # Automatic zero-cost fallback: extract crisp frame from bundled/employee clip or existing stock image
     try:
         raw_clip, _ = _ensure_raw_employee_clip()
         res = subprocess.run(
@@ -158,7 +267,8 @@ def _get_food_hero_image(offer_hint: str) -> Path | None:
             return img_path
     except Exception as exc:
         print(f"[Stock] Frame extraction fallback failed: {exc}")
-    return None
+    existing = sorted(p for p in STOCK_DIR.glob("*.jpg") if p.is_file() and p.stat().st_size > 10_000)
+    return existing[0] if existing else None
 
 
 def _fetch_pixabay_video_url(query: str, api_key: str) -> str | None:
@@ -194,17 +304,9 @@ def _fetch_pixabay_video_url(query: str, api_key: str) -> str | None:
 
 
 def _get_pexels_food_video(offer_hint: str) -> tuple[Path | None, str | None, str | None]:
-    """Fetch and cache a free HD food B-roll MP4 clip via Pixabay or Pexels API."""
+    """Fetch and cache a topic-matched HD food B-roll MP4 clip via Pixabay, Pexels, or yt-dlp."""
     _ensure_media_dir()
-    low = (offer_hint or "").lower()
-    if "lava" in low or "cake" in low or "chocolate" in low:
-        slug, query = "lava_cake", "chocolate cake dessert"
-    elif "raclette" in low or "alpine" in low:
-        slug, query = "raclette", "melted cheese pizza"
-    elif "lunch" in low or "carry" in low:
-        slug, query = "lunch_pizza", "pepperoni pizza"
-    else:
-        slug, query = "duo_deal", "pizza slice"
+    slug, _, query, _ = _derive_media_slug_and_query(offer_hint)
 
     vid_path = STOCK_DIR / f"{slug}_broll.mp4"
     url_marker = STOCK_DIR / f"{slug}_broll.url.txt"

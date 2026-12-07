@@ -566,10 +566,10 @@ def _build_fallback_recommendations(outliers: list[dict]) -> list[dict]:
             "production_stream": "ai_video",
             "intended_platform": "tiktok",
             "target_language": "fr",
-            "idea_summary": "AI-assisted 12s cheese-pull transformation Reel/TikTok for Swiss Duo Deal.",
-            "hook": "Ce tirage de fromage suisse mérite une médaille",
-            "creative_insight": f"Fast sensory hooks triggered {tt0['outlier_ratio']}x view velocity in first 3 seconds.",
-            "creative_brief": "Stream B Creatomate RenderScript (9:16) with moving food clip, voiceover, and guardrail-validated CHF price overlay.",
+            "idea_summary": "AI-assisted 12s molten dessert reveal Reel/TikTok for Hot Chocolate Lava Cake Add-On.",
+            "hook": "Le cœur fondant au chocolat le plus irrésistible de Suisse",
+            "creative_insight": f"Fast sensory dessert hooks triggered {tt0['outlier_ratio']}x view velocity in first 3 seconds.",
+            "creative_brief": "Stream B Creatomate RenderScript (9:16) with molten chocolate lava cake visual, voiceover, and CH_LAVA_CAKE_ADDON CHF price overlay.",
         },
         {
             "source_post_id": tt1["id"],
@@ -577,10 +577,10 @@ def _build_fallback_recommendations(outliers: list[dict]) -> list[dict]:
             "production_stream": "employee_video",
             "intended_platform": "tiktok",
             "target_language": "de",
-            "idea_summary": "Store Team Speed Challenge: Boxing 10 fresh pizzas during Friday dinner rush.",
-            "hook": "Wie schnell falten wir 10 Kartons im Feierabend-Stress?",
-            "creative_insight": f"Behind-the-counter employee POV outperformed polished ads by {tt1['outlier_ratio']}x.",
-            "creative_brief": "Stream C store filming brief: 15s vertical phone clip, natural kitchen audio + timer overlay, auto-cropped 9:16 and subtitled via Whisper + FFmpeg.",
+            "idea_summary": "Store Team Dough Craft: Hand-stretching fresh pizza dough during Friday rush for Lunch Carry-Out.",
+            "hook": "Handgezogener Pizzateig frisch für dich gebacken",
+            "creative_insight": f"Behind-the-counter pizza maker POV outperformed polished ads by {tt1['outlier_ratio']}x.",
+            "creative_brief": "Stream C store filming brief: 15s vertical pizza-making clip, natural kitchen audio, auto-cropped 9:16 and subtitled via Whisper + FFmpeg.",
         },
         {
             "source_post_id": ig2["id"],
@@ -588,10 +588,10 @@ def _build_fallback_recommendations(outliers: list[dict]) -> list[dict]:
             "production_stream": "employee_video",
             "intended_platform": "instagram",
             "target_language": "en",
-            "idea_summary": "Staff Taste Test: Store crew rates Domino's dips and Chocolate Lava Cake add-on.",
-            "hook": "Our Geneva pizza makers rate our dips 1 to 10",
-            "creative_insight": f"Authentic staff reactions hit {ig2['outlier_ratio']}x comment engagement.",
-            "creative_brief": "Stream C store filming brief: 20s 2-shot taste test in break area/counter. No unapproved promo claims; link only to CH_LAVA_CAKE_ADDON guardrail.",
+            "idea_summary": "Pizza Maker Secrets: Why hand-stretched dough beats a rolling pin for our Swiss Duo Deal.",
+            "hook": "Watch our chef stretch fresh Swiss pizza dough in 10 seconds",
+            "creative_insight": f"Authentic pizza-making craft hit {ig2['outlier_ratio']}x comment engagement.",
+            "creative_brief": "Stream C store filming brief: 15s kitchen dough-stretching POV; link to Swiss Duo Deal or Lunch Carry-Out pizza guardrail.",
         },
     ]
 
@@ -671,6 +671,7 @@ def _call_llm_recommendations(outliers: list[dict]) -> tuple[list[dict], int, st
         "Using ONLY these balanced Instagram & TikTok outlier posts (>=2.5x account baseline), return a JSON object "
         'with key "recommendations" containing EXACTLY 5 items:\n'
         "- 1 static_post (instagram)\n- 1 carousel (instagram)\n- 1 ai_video (tiktok)\n- 2 employee_video (1 tiktok, 1 instagram)\n"
+        "Keep 'employee_video' concepts focused on store kitchen/pizza-making craft, and put dessert/lava cake concepts on 'ai_video' or 'carousel'.\n"
         "Link Instagram ideas to Instagram outlier posts and TikTok ideas to TikTok outlier posts whenever available.\n"
         "Each item must have: source_post_id (int), source_url (str), production_stream, "
         "intended_platform ('instagram' or 'tiktok'), target_language ('en', 'fr', or 'de'), "
