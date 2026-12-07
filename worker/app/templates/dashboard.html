@@ -1582,7 +1582,7 @@
               <div class="media-frame">
                 ${v.preview_media_url ? (
                   v.preview_media_url.endsWith('.mp4')
-                    ? `<video controls src="${v.preview_media_url}?t=${RENDER_NONCE}"></video>`
+                    ? `<video controls preload="metadata" src="${v.preview_media_url}?t=${RENDER_NONCE}#t=0.1"></video>`
                     : `<img style="cursor:zoom-in;" title="Click to zoom" onclick="openPreviewModal(${cal.id}, '${activeLang}')" src="${v.preview_media_url}?t=${RENDER_NONCE}" alt="Post preview" />`
                 ) : `<div class="media-empty">Visual preview not generated yet.<br/>(Text & brief are ready on the right.)</div>`}
               </div>

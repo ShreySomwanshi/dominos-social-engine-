@@ -119,9 +119,7 @@ def build_sample_calendar(req: BuildCalendarRequest) -> dict:
                 """
                 SELECT * FROM content_recommendations
                 WHERE COALESCE(review_status, 'PENDING_REVIEW') != 'REJECTED'
-                ORDER BY
-                    CASE WHEN review_status = 'APPROVED' THEN 0 ELSE 1 END,
-                    id DESC
+                ORDER BY id DESC
                 LIMIT 5
                 """
             )
