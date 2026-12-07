@@ -72,18 +72,43 @@ def _ensure_raw_employee_clip(calendar_id: int | None = None) -> tuple[Path, str
     if raw_clip.exists() and raw_clip.stat().st_size > 10_000 and marker_val.startswith("upload:"):
         return raw_clip, marker_val
 
-    need_download = (
-        not raw_clip.exists()
-        or raw_clip.stat().st_size < 200_000
-        or marker_val != DEFAULT_YOUTUBE_SAMPLE
-    )
-    if not need_download:
-        return raw_clip, "existing_youtube_clip"
+    bundled_default = STOCK_DIR / "employee_sample_default.mp4"
+    valid_markers = {DEFAULT_YOUTUBE_SAMPLE, "bundled_default"}
+    if raw_clip.exists() and raw_clip.stat().st_size >= 200_000 and marker_val in valid_markers:
+        return raw_clip, f"cached:{marker_val}"
+
     try:
         fetch_youtube_employee_sample(DEFAULT_YOUTUBE_SAMPLE)
         return raw_clip, f"youtube:{DEFAULT_YOUTUBE_SAMPLE}"
     except Exception as exc:
-        print(f"[Stream C] YouTube download failed, using fallback testsrc2: {exc}")
+        print(f"[Stream C] YouTube download failed, checking bundled/stock fallbacks: {exc}")
+        if bundled_default.exists() and bundled_default.stat().st_size >= 100_000:
+            raw_clip.write_bytes(bundled_default.read_bytes())
+            source_marker.write_text("bundled_default", encoding="utf-8")
+            return raw_clip, "bundled_default"
+
+        broll_candidates = sorted(p for p in STOCK_DIR.glob("*_broll.mp4") if p.is_file() and p.stat().st_size >= 50_000)
+        if broll_candidates:
+            raw_clip.write_bytes(broll_candidates[0].read_bytes())
+            source_marker.write_text("broll_fallback", encoding="utf-8")
+            return raw_clip, f"broll:{broll_candidates[0].name}"
+
+        stock_imgs = sorted(p for p in STOCK_DIR.glob("*.jpg") if p.is_file() and p.stat().st_size >= 10_000)
+        if stock_imgs:
+            hero = stock_imgs[0]
+            kb_cmd = [
+                "ffmpeg", "-y",
+                "-loop", "1", "-t", "6", "-i", str(hero),
+                "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=6",
+                "-vf", "scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,zoompan=z='min(zoom+0.0012,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=144:s=1080x1920:fps=24,setsar=1",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast",
+                "-c:a", "aac", "-shortest",
+                str(raw_clip),
+            ]
+            subprocess.run(kb_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            source_marker.write_text("stock_ken_burns", encoding="utf-8")
+            return raw_clip, f"stock_photo:{hero.name}"
+
         gen_cmd = [
             "ffmpeg", "-y",
             "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=24:duration=5",

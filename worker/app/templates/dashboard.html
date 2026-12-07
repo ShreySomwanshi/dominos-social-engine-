@@ -2287,7 +2287,7 @@
                 </div>
                 <div class="media-frame" style="min-height:180px;max-height:240px;margin-bottom:10px;">
                   ${f.kind === 'video'
-                    ? `<video controls preload="none" style="max-height:240px;" src="${f.url}?t=${RENDER_NONCE}"></video>`
+                    ? `<video controls preload="metadata" style="max-height:240px;" src="${f.url}?t=${RENDER_NONCE}#t=0.1"></video>`
                     : f.kind === 'image'
                       ? `<img style="max-height:240px;cursor:zoom-in;" onclick="openSingleMediaModal('${f.url}', '${escapeHtml(f.filename)}')" src="${f.url}?t=${RENDER_NONCE}" alt="${escapeHtml(f.filename)}" />`
                       : f.kind === 'captions'
@@ -2300,9 +2300,11 @@
                   ${f.language ? `${f.language.toUpperCase()} ` : ''}${f.version_number ? `v${f.version_number} · ` : ''}${f.size_kb} KB · ${formatTs(f.modified_at)}
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-soft" style="text-decoration:none;flex:1;text-align:center;" href="${f.url}" download="${escapeHtml(f.filename)}">Download</a>
-                ${!f.in_current_batch ? `<button class="btn btn-reject" style="padding:7px 10px;font-size:12px;" onclick="deleteArchivedMedia('${escapeHtml(f.filename)}')">Delete</button>` : ''}
+                ${!f.in_current_batch
+                  ? `<button class="btn btn-reject" style="padding:7px 10px;font-size:12px;" onclick="deleteArchivedMedia('${escapeHtml(f.filename)}')">Delete</button>`
+                  : `<span class="post-meta" title="Protected while active in Posts to Review" style="font-size:11px;">In Active Queue</span>`}
               </div>
             </div>
           `).join('') || '<div class="post-card">No media files match this filter.</div>'}
