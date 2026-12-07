@@ -49,17 +49,20 @@ def sync_swiss_watchlist_accounts() -> int:
             return int(cur.fetchone()["c"])
 
 
-def _run_apify_actor(actor_id: str, payload: dict, token: str) -> list[dict]:
-    """Call Apify synchronous dataset endpoint and return scraped item dicts."""
+def _run_apify_actor(actor_id: str, payload: dict, token: str, wait_secs: int = 120) -> list[dict]:
+    """Call Apify synchronous dataset endpoint with bounded timeout and return scraped item dicts."""
     encoded_actor = urllib.parse.quote(actor_id, safe="~")
-    url = f"https://api.apify.com/v2/acts/{encoded_actor}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}"
+    url = (
+        f"https://api.apify.com/v2/acts/{encoded_actor}/run-sync-get-dataset-items"
+        f"?token={urllib.parse.quote(token)}&timeout={wait_secs}"
+    )
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
+    with urllib.request.urlopen(req, timeout=wait_secs + 15) as resp:
         raw = resp.read().decode("utf-8") or "[]"
         data = json.loads(raw)
         return data if isinstance(data, list) else []
@@ -341,8 +344,8 @@ def import_watchlist_posts_from_csv(csv_text: str) -> dict:
     return {"imported": len(scored), "outliers_flagged": len(flagged), "posts": scored}
 
 
-def collect_posts_for_watchlist(results_per_account: int = 8) -> list[dict]:
-    """Scrape active IG/TikTok watchlist accounts via Apify when token is set, else free yt-dlp TikTok + mock fallback."""
+def collect_posts_for_watchlist(results_per_account: int = 5) -> list[dict]:
+    """Scrape active IG/TikTok watchlist accounts via Apify when token is set, with safe fallback on timeout."""
     token = os.getenv("APIFY_API_TOKEN", "").strip()
     if not token:
         with get_conn() as conn:
@@ -414,12 +417,20 @@ def collect_posts_for_watchlist(results_per_account: int = 8) -> list[dict]:
                         "actors": ["apify~instagram-post-scraper", "clockworks~tiktok-scraper"],
                         "pricing_note": "Estimated ~$0.0025/post (Apify pay-per-result estimate)",
                         "errors": errors,
+                        "fallback_triggered": len(posts_payload) == 0 and bool(errors),
                     }),
                 ),
             )
 
-    if not posts_payload and errors:
-        raise RuntimeError("; ".join(errors))
+    if errors:
+        print(f"[Research Apify] Partial/timeout errors ({len(posts_payload)} posts collected): {'; '.join(errors)}")
+    if not posts_payload:
+        free_posts: list[dict] = []
+        if os.getenv("FREE_TIKTOK_SCRAPE", "true").lower() == "true":
+            free_posts = collect_free_tiktok_posts_via_ytdlp(accounts, results_per_account=min(results_per_account, 5))
+        scraped_ids = {p["account_id"] for p in free_posts}
+        mock_posts = collect_mock_posts_for_watchlist()
+        return free_posts + [p for p in mock_posts if p["account_id"] not in scraped_ids]
     return posts_payload
 
 
