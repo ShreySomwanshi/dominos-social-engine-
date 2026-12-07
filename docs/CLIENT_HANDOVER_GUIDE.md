@@ -9,8 +9,8 @@ This guide explains how the client can run the Paid Trial directly on their own 
 * **How the client launches it locally:**
   1. Clone the repository and copy `.env.example` to `.env`.
   2. Run `docker compose up -d --build`.
-  3. Import `workflows/01_*.json`, `02_*.json`, `03_*.json` into n8n (`http://localhost:5678`) and click **Publish** on each (or point `N8N_INTERNAL_URL` in `.env` to their existing n8n instance).
-  4. Open `http://localhost:8000/dashboard` to run and review everything.
+  3. Import `workflows/01_*.json`, `02_*.json`, `03_*.json` into n8n (`http://localhost:5678`) and click **Publish** on each (or point `N8N_INTERNAL_URL` in `.env` to their existing n8n instance; for pre-trial demos `DEMO_N8N_FALLBACK=true` also runs stages cleanly if webhooks aren't active yet).
+  4. Open the root URL (`/` redirects to `/dashboard`) — on a brand-new database, `AUTO_SEED_DEMO=true` automatically generates an initial demo batch in the background.
 
 ---
 

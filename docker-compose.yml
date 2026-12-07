@@ -28,8 +28,8 @@ services:
     environment:
       - N8N_HOST=${N8N_HOST:-localhost}
       - N8N_PORT=5678
-      - N8N_PROTOCOL=http
-      - WEBHOOK_URL=http://localhost:${N8N_PORT:-5678}/
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:${N8N_PORT:-5678}/}
       - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Europe/Zurich}
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-replace_with_random_32_char_secret_key}
     ports:
@@ -54,7 +54,10 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-dominos_engine}
       - MOCK_MODE=${MOCK_MODE:-true}
       - PUBLISHING_MODE=${PUBLISHING_MODE:-PREVIEW_ONLY}
+      - AUTO_SEED_DEMO=${AUTO_SEED_DEMO:-true}
+      - DEMO_N8N_FALLBACK=${DEMO_N8N_FALLBACK:-true}
       - N8N_INTERNAL_URL=${N8N_INTERNAL_URL:-http://n8n:5678}
+      - N8N_PUBLIC_URL=${N8N_PUBLIC_URL:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}

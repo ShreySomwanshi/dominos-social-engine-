@@ -753,11 +753,15 @@
         fetch('/api/media/library').catch(() => null),
         fetch('/api/reminders').catch(() => null)
       ]);
+      if (!res.ok) {
+        showToast('Could not load portal data. Retrying shortly...');
+        return;
+      }
       STATE = await res.json();
-      STATE.acceptance = await accRes.json();
-      STATE.canva = canvaRes ? await canvaRes.json() : { connected: false, brand_templates: [] };
-      STATE.mediaLibrary = mediaRes ? await mediaRes.json() : { total_files: 0, active_count: 0, archived_count: 0, files: [] };
-      STATE.reminders = remRes ? await remRes.json() : { smtp_configured: false, pending_approvals_count: 0, approved_unpublished_count: 0, jobs: [] };
+      STATE.acceptance = (accRes && accRes.ok) ? await accRes.json() : { all_passed: false, checks: [], media_files: [] };
+      STATE.canva = (canvaRes && canvaRes.ok) ? await canvaRes.json() : { connected: false, brand_templates: [] };
+      STATE.mediaLibrary = (mediaRes && mediaRes.ok) ? await mediaRes.json() : { total_files: 0, active_count: 0, archived_count: 0, files: [] };
+      STATE.reminders = (remRes && remRes.ok) ? await remRes.json() : { smtp_configured: false, pending_approvals_count: 0, approved_unpublished_count: 0, jobs: [] };
 
       const activeVersions = STATE.versions.filter(v => v.status !== 'SUPERSEDED');
       const pendingCount = activeVersions.filter(v => v.status === 'PENDING_HUMAN_APPROVAL').length;
@@ -1041,10 +1045,15 @@
     }
 
     async function seedDemo() {
-      await fetch('/api/demo/seed-review-item', { method: 'POST' });
+      showToast('Creating sample demo post & preview video...');
+      const res = await fetch('/api/demo/seed-review-item', { method: 'POST' });
+      if (!res.ok) {
+        showToast('Could not add sample demo post.');
+        return;
+      }
       ACTIVE_FILTER = 'ALL';
-      showToast('Sample demo post added.');
-      await loadData();
+      showToast('Sample demo post ready!');
+      await loadData(true);
     }
 
     let PIPELINE_TIMER = null;
@@ -1279,7 +1288,7 @@
         setPipelineBanner({
           isError: true,
           title: err.message || 'Could not complete workflow.',
-          sub: 'Ensure all 3 n8n workflows are Active at http://localhost:5678 and try again.'
+          sub: 'Ensure n8n workflows are active or check worker logs and try again.'
         });
       } finally {
         if (PIPELINE_TIMER) {
@@ -1420,17 +1429,17 @@
         const f = p.autofill_fields || {};
         return `
           <ul class="details-list">
-            <li><strong>Headline:</strong> ${f.slide_1_headline || '-'}</li>
-            <li><strong>Offer Text:</strong> ${f.slide_2_offer || '-'}</li>
-            <li><strong>Call to Action:</strong> ${f.slide_3_cta || '-'}</li>
-            <li><strong>Editable File:</strong> Canva Template (${v.language.toUpperCase()})</li>
+            <li><strong>Headline:</strong> ${escapeHtml(f.slide_1_headline || '-')}</li>
+            <li><strong>Offer Text:</strong> ${escapeHtml(f.slide_2_offer || '-')}</li>
+            <li><strong>Call to Action:</strong> ${escapeHtml(f.slide_3_cta || '-')}</li>
+            <li><strong>Editable File:</strong> Canva Template (${escapeHtml(v.language.toUpperCase())})</li>
           </ul>`;
       }
       if (v.editable_source_type === 'CREATOMATE_RENDERSCRIPT') {
         const els = (p.elements || []).filter(e => e.type === 'text');
         return `
           <ul class="details-list">
-            ${els.map(e => `<li><strong>${e.name}:</strong> ${e.text}</li>`).join('')}
+            ${els.map(e => `<li><strong>${escapeHtml(e.name)}:</strong> ${escapeHtml(e.text)}</li>`).join('')}
             <li><strong>Editable File:</strong> Creatomate Video Template (9:16)</li>
           </ul>`;
       }
@@ -1517,13 +1526,13 @@
             <div class="post-card">
               <div class="post-top">
                 <div>
-                  <h3 class="post-title">${cal.campaign_name}</h3>
-                  <div class="post-meta">${cal.platform.toUpperCase()} | ${cal.format} | Planned for ${cal.planned_date}</div>
+                  <h3 class="post-title">${escapeHtml(cal.campaign_name)}</h3>
+                  <div class="post-meta">${escapeHtml(cal.platform.toUpperCase())} | ${escapeHtml(cal.format)} | Planned for ${escapeHtml(cal.planned_date)}</div>
                 </div>
                 <span class="badge badge-BLOCKED">Paused by Offer Safety Check</span>
               </div>
               <div class="blocked-alert">
-                <strong>Why this was paused:</strong> ${errors.join(' ')}<br/>
+                <strong>Why this was paused:</strong> ${errors.map(escapeHtml).join(' ')}<br/>
                 <span style="font-size:13px;">No post or video was generated. Update the offer in <strong>Approved Offers & Prices</strong> before creating this post.</span>
               </div>
             </div>
@@ -1548,8 +1557,8 @@
           <div class="post-card">
             <div class="post-top">
               <div>
-                <h3 class="post-title">${cal.campaign_name}</h3>
-                <div class="post-meta">${cal.platform.toUpperCase()} | ${streamLabel}${aspectTag} | Planned: ${cal.planned_date}${srcBadge ? ` | ${escapeHtml(srcBadge)}` : ''} | Updated: ${formatTs(v.created_at)}</div>
+                <h3 class="post-title">${escapeHtml(cal.campaign_name)}</h3>
+                <div class="post-meta">${escapeHtml(cal.platform.toUpperCase())} | ${escapeHtml(streamLabel)}${escapeHtml(aspectTag)} | Planned: ${escapeHtml(cal.planned_date)}${srcBadge ? ` | ${escapeHtml(srcBadge)}` : ''} | Updated: ${formatTs(v.created_at)}</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <span class="badge ${approvedLangs === langs.length ? 'badge-APPROVED' : 'badge-PENDING_HUMAN_APPROVAL'}">${approvedLangs}/${langs.length} Approved</span>
@@ -1587,9 +1596,9 @@
                   <span class="post-meta">Version ${v.version_number}${historyCount > 1 ? ` (${historyCount} total versions)` : ''}</span>
                 </div>
 
-                <div class="caption-box">${v.caption}</div>
+                <div class="caption-box">${escapeHtml(v.caption)}</div>
 
-                ${v.voiceover_script ? `<div class="vo-box"><strong>Spoken Voiceover:</strong> ${v.voiceover_script}</div>` : ''}
+                ${v.voiceover_script ? `<div class="vo-box"><strong>Spoken Voiceover:</strong> ${escapeHtml(v.voiceover_script)}</div>` : ''}
 
                 <details>
                   <summary>View Design / Filming Details</summary>
@@ -1765,9 +1774,9 @@
             <div class="post-card ${st === 'REJECTED' ? 'blocked-card' : ''}">
               <div class="post-top">
                 <div>
-                  <h3 class="post-title">Idea #${i + 1}: ${r.hook}</h3>
+                  <h3 class="post-title">Idea #${i + 1}: ${escapeHtml(r.hook)}</h3>
                   <div class="post-meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">
-                    <span>${r.intended_platform.toUpperCase()} | Primary language: ${LANG_NAMES[r.target_language] || r.target_language}</span>
+                    <span>${escapeHtml(r.intended_platform.toUpperCase())} | Primary language: ${escapeHtml(LANG_NAMES[r.target_language] || r.target_language)}</span>
                     <span>| Format:</span>
                     <select onchange="overrideIdeaFormat(${r.id}, this.value)" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;background:#fff;">
                       <option value="static_post" ${r.production_stream === 'static_post' ? 'selected' : ''}>Static Post</option>
@@ -1783,10 +1792,10 @@
                   <a class="btn btn-soft" style="text-decoration:none;" href="${r.source_url}" target="_blank" rel="noopener">View Inspiration Post</a>
                 </div>
               </div>
-              <p style="margin:0 0 8px;">${r.idea_summary}</p>
-              <div class="post-meta"><strong>Why it works:</strong> ${r.creative_insight}</div>
-              <div class="post-meta" style="margin-top:4px;"><strong>Production plan:</strong> ${r.creative_brief}</div>
-              ${r.reviewer_feedback ? `<div class="vo-box" style="margin-top:10px;"><strong>Reviewer Note (${r.reviewer_name || 'Reviewer'}):</strong> ${r.reviewer_feedback}</div>` : ''}
+              <p style="margin:0 0 8px;">${escapeHtml(r.idea_summary)}</p>
+              <div class="post-meta"><strong>Why it works:</strong> ${escapeHtml(r.creative_insight)}</div>
+              <div class="post-meta" style="margin-top:4px;"><strong>Production plan:</strong> ${escapeHtml(r.creative_brief)}</div>
+              ${r.reviewer_feedback ? `<div class="vo-box" style="margin-top:10px;"><strong>Reviewer Note (${escapeHtml(r.reviewer_name || 'Reviewer')}):</strong> ${escapeHtml(r.reviewer_feedback)}</div>` : ''}
 
               <div class="action-row">
                 ${st !== 'APPROVED' ? `<button class="btn btn-approve" onclick="submitIdeaReview(${r.id}, 'APPROVED')">Approve Idea</button>` : ''}

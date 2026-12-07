@@ -43,6 +43,7 @@ from app.reminders import (
     start_reminder_scheduler,
 )
 from app.research import (
+    collect_mock_posts_for_watchlist,
     collect_posts_for_watchlist,
     generate_five_recommendations,
     import_watchlist_posts_from_csv,
@@ -122,6 +123,7 @@ def ensure_schema_extensions() -> None:
             )
     sync_swiss_watchlist_accounts()
     start_reminder_scheduler()
+    _maybe_start_demo_bootstrap()
 
 
 class ReviewActionRequest(BaseModel):
@@ -197,6 +199,12 @@ class GuardrailUpdateRequest(BaseModel):
     disclaimer_fr: Optional[str] = None
     disclaimer_de: Optional[str] = None
     is_active: Optional[bool] = None
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect() -> RedirectResponse:
+    """Redirect bare domain/subdomain root directly to the Content Review Portal."""
+    return RedirectResponse(url="/dashboard")
 
 
 @app.get("/health")
@@ -498,7 +506,7 @@ def api_canva_login(assets: int = 0):
     try:
         return RedirectResponse(url=build_authorize_url(include_assets=bool(assets)))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return RedirectResponse(url="/dashboard?canva_error=" + urllib.parse.quote(str(exc)))
 
 
 @app.get("/api/canva/callback")
@@ -818,9 +826,101 @@ def api_pipeline_status() -> dict:
         return dict(_PIPELINE_STATUS)
 
 
+def _run_direct_stage_fallback(path: str, payload: dict | None = None) -> dict:
+    """Execute a pipeline stage directly in FastAPI when n8n webhooks are not active yet."""
+    flags = payload or {}
+    if path == "run-research":
+        posts = collect_posts_for_watchlist()
+        scored = score_and_store_posts([ScrapedPostInput(**p) for p in posts])
+        recs = generate_five_recommendations()
+        return {"orchestrator": "worker_direct_fallback", "collected": len(posts), "scored": len(scored), **recs}
+    if path == "run-planning":
+        cal = build_sample_calendar(BuildCalendarRequest(include_blocker_test=True))
+        loc = localise_passed_calendar() if cal.get("passed_count", 0) > 0 else {"versions_created": 0}
+        return {"orchestrator": "worker_direct_fallback", "calendar": cal, "localisation": loc}
+    if path == "run-production":
+        out: dict = {"orchestrator": "worker_direct_fallback"}
+        if flags.get("run_stream_a", True):
+            out["stream_a"] = render_stream_a_designs()
+        if flags.get("run_stream_b", True):
+            out["stream_b"] = render_stream_b_videos()
+        if flags.get("run_stream_c", True):
+            out["stream_c"] = process_employee_sample_video()
+        return out
+    raise HTTPException(status_code=404, detail=f"Unknown stage '{path}'")
+
+
+def _bootstrap_demo_if_empty() -> None:
+    """Populate an initial demo batch on a brand-new empty DB so the first visitor sees a working portal."""
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) AS c FROM content_recommendations")
+                rec_count = int(cur.fetchone()["c"])
+                cur.execute("SELECT COUNT(*) AS c FROM content_calendar")
+                cal_count = int(cur.fetchone()["c"])
+        if rec_count > 0 or cal_count > 0:
+            return
+
+        _set_pipeline_status(
+            running=True,
+            step="all",
+            active_stage="Stage 1: Initializing Demo Batch...",
+            message="Preparing sample Swiss demo posts, translations, and media previews...",
+            started_at=datetime.now(timezone.utc).isoformat(),
+            finished_at=None,
+            last_error=None,
+        )
+        posts = collect_mock_posts_for_watchlist()
+        score_and_store_posts([ScrapedPostInput(**p) for p in posts])
+        generate_five_recommendations()
+
+        _set_pipeline_status(
+            active_stage="Stage 2: Guardrail Gate & EN/FR/DE Drafting",
+            message="Validating Swiss offers and drafting DE/EN/FR versions...",
+        )
+        cal = build_sample_calendar(BuildCalendarRequest(include_blocker_test=True))
+        if cal.get("passed_count", 0) > 0:
+            localise_passed_calendar()
+
+        _set_pipeline_status(
+            active_stage="Stage 3: Rendering Demo Media",
+            message="Rendering branded designs and 9:16 preview videos...",
+        )
+        render_stream_a_designs()
+        render_stream_b_videos()
+        process_employee_sample_video()
+
+        _set_pipeline_status(
+            running=False,
+            active_stage="Completed",
+            message="Initial demo batch ready.",
+            finished_at=datetime.now(timezone.utc).isoformat(),
+        )
+    except Exception as exc:
+        print(f"[Demo Bootstrap] Initial demo seed skipped/failed: {exc}")
+        _set_pipeline_status(
+            running=False,
+            active_stage="Failed",
+            message=f"Demo bootstrap failed: {exc}",
+            finished_at=datetime.now(timezone.utc).isoformat(),
+            last_error=str(exc),
+        )
+
+
+def _maybe_start_demo_bootstrap() -> None:
+    """Start background demo seeding on fresh databases when AUTO_SEED_DEMO=true."""
+    if os.getenv("AUTO_SEED_DEMO", "true").strip().lower() != "true":
+        return
+    t = threading.Thread(target=_bootstrap_demo_if_empty, name="demo-bootstrap", daemon=True)
+    t.start()
+
+
 def _call_n8n_webhook(path: str, payload: dict | None = None) -> dict:
-    """Trigger an active n8n workflow webhook inside the Docker network."""
-    n8n_base = os.getenv("N8N_INTERNAL_URL", "http://n8n:5678")
+    """Trigger an active n8n workflow webhook inside the Docker network, with optional demo fallback."""
+    n8n_base = os.getenv("N8N_INTERNAL_URL", "http://n8n:5678").rstrip("/")
+    n8n_hint = os.getenv("N8N_PUBLIC_URL", "").strip() or "your n8n instance"
+    allow_fallback = os.getenv("DEMO_N8N_FALLBACK", "true").strip().lower() == "true"
     url = f"{n8n_base}/webhook/{path}"
     body_bytes = json.dumps(payload or {}).encode("utf-8")
     req = urllib.request.Request(url, data=body_bytes, headers={"Content-Type": "application/json"}, method="POST")
@@ -831,12 +931,18 @@ def _call_n8n_webhook(path: str, payload: dict | None = None) -> dict:
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:240]
         if exc.code == 404:
+            if allow_fallback:
+                print(f"[Pipeline] n8n webhook '/webhook/{path}' returned 404; running direct demo fallback.")
+                return _run_direct_stage_fallback(path, payload)
             raise HTTPException(
                 status_code=400,
-                detail=f"Workflow webhook '/webhook/{path}' is not Active in n8n yet. Open http://localhost:5678 and turn on the Active toggle for this workflow.",
+                detail=f"Workflow webhook '/webhook/{path}' is not Active in n8n yet. Open {n8n_hint} and turn on the Active toggle for this workflow.",
             ) from exc
         raise HTTPException(status_code=502, detail=f"n8n returned HTTP {exc.code}: {body}") from exc
     except Exception as exc:
+        if allow_fallback:
+            print(f"[Pipeline] Could not reach n8n ({exc}); running direct demo fallback for '{path}'.")
+            return _run_direct_stage_fallback(path, payload)
         raise HTTPException(status_code=502, detail=f"Could not reach n8n: {exc}") from exc
 
 
@@ -1407,14 +1513,16 @@ def api_revise_version(version_id: int, req: ReviseVersionRequest) -> dict:
 
 @app.post("/api/demo/seed-review-item")
 def api_seed_demo_review_item() -> dict:
-    """Seed one valid EN/FR/DE AI video item and one blocked expired-offer item for dashboard testing."""
+    """Seed one valid EN/FR/DE AI video item (with rendered previews) and one blocked expired-offer item."""
+    today = date.today()
     valid_check = validate_guardrail(
-        GuardrailValidationRequest(product_code="CH_MEAL_DUO_2026", planned_date=date(2026, 12, 1))
+        GuardrailValidationRequest(product_code="CH_MEAL_DUO_2026", planned_date=today)
     )
     blocked_check = validate_guardrail(
-        GuardrailValidationRequest(product_code="CH_EXPIRED_TEST_OFFER", planned_date=date(2026, 12, 1))
+        GuardrailValidationRequest(product_code="CH_EXPIRED_TEST_OFFER", planned_date=today)
     )
 
+    seeded_version_ids: list[int] = []
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -1423,12 +1531,13 @@ def api_seed_demo_review_item() -> dict:
                     guardrail_id, campaign_name, platform, format, production_stream,
                     planned_date, master_language, validation_status, validation_errors
                 )
-                VALUES (%s, %s, 'tiktok', 'tiktok_video', 'ai_video', '2026-12-01', 'en', %s, %s::jsonb)
+                VALUES (%s, %s, 'tiktok', 'tiktok_video', 'ai_video', %s, 'en', %s, %s::jsonb)
                 RETURNING id
                 """,
                 (
                     valid_check.guardrail["id"],
                     "Swiss Duo Deal: Winter Launch (Demo)",
+                    today,
                     valid_check.status,
                     json.dumps(valid_check.errors),
                 ),
@@ -1458,9 +1567,11 @@ def api_seed_demo_review_item() -> dict:
                         editable_payload_json, status
                     )
                     VALUES (%s, %s, 1, %s, %s, 'CREATOMATE_RENDERSCRIPT', %s, %s::jsonb, 'PENDING_HUMAN_APPROVAL')
+                    RETURNING id
                     """,
                     (valid_cal_id, lang, caption, caption, f"creatomate://demo-duo-{lang}", json.dumps(rs)),
                 )
+                seeded_version_ids.append(cur.fetchone()["id"])
 
             cur.execute(
                 """
@@ -1468,11 +1579,12 @@ def api_seed_demo_review_item() -> dict:
                     guardrail_id, campaign_name, platform, format, production_stream,
                     planned_date, master_language, validation_status, validation_errors
                 )
-                VALUES (%s, %s, 'instagram', 'carousel', 'ai_design', '2026-12-01', 'en', %s, %s::jsonb)
+                VALUES (%s, %s, 'instagram', 'carousel', 'ai_design', %s, 'en', %s, %s::jsonb)
                 """,
                 (
                     blocked_check.guardrail["id"],
                     "Blocked Expired Offer Test",
+                    today,
                     blocked_check.status,
                     json.dumps(blocked_check.errors),
                 ),
@@ -1485,4 +1597,17 @@ def api_seed_demo_review_item() -> dict:
                 """
             )
 
-    return {"seeded_valid_calendar_id": valid_cal_id, "blocked_errors": blocked_check.errors}
+    rendered_count = 0
+    for vid in seeded_version_ids:
+        try:
+            info = render_single_version_media(vid)
+            if info.get("rendered"):
+                rendered_count += 1
+        except Exception as exc:
+            print(f"[Demo Seed] Media render skipped for version {vid}: {exc}")
+
+    return {
+        "seeded_valid_calendar_id": valid_cal_id,
+        "rendered_previews": rendered_count,
+        "blocked_errors": blocked_check.errors,
+    }
